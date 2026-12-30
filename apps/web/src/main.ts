@@ -92,7 +92,7 @@ function updateClock(): void {
   if (node) node.textContent = new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date()).toUpperCase();
 }
 function openApp(app: AppId): void {
-  const existing = windows.find(w => w.app === app && !w.minimized);
+  const existing = windows.find(w => w.app === app);
   if (existing) { focusWindow(existing.id); return; }
   const id = app + "-" + Math.random().toString(36).slice(2, 8);
   const offset = windows.length * 28;
@@ -103,10 +103,20 @@ function openApp(app: AppId): void {
 function focusWindow(id: string): void {
   const win = windows.find(w => w.id === id);
   if (!win) return;
+  const wasMinimized = win.minimized;
   win.minimized = false;
   win.z = ++zCounter;
   activeWindow = id;
-  renderWindows();
+  if (wasMinimized) {
+    renderWindows();
+    return;
+  }
+  document.querySelectorAll<HTMLElement>(".window").forEach(node => {
+    const focused = node.dataset.window === id;
+    node.classList.toggle("focused", focused);
+    const state = windows.find(item => item.id === node.dataset.window);
+    if (state) node.style.zIndex = String(state.z);
+  });
 }
 function closeWindow(id: string): void {
   windows = windows.filter(w => w.id !== id);
@@ -166,6 +176,10 @@ function bindAppActions(root: HTMLElement): void {
   accentPicker?.addEventListener("input", () => { accent = accentPicker.value; applyAccent(); persist(); });
   const wallpaperPicker = root.querySelector<HTMLSelectElement>("#wallpaper-picker");
   wallpaperPicker?.addEventListener("change", () => { wallpaper = wallpaperPicker.value; persist(); document.querySelector(".desktop")?.classList.remove("wallpaper-aurora", "wallpaper-midnight", "wallpaper-grid"); document.querySelector(".desktop")?.classList.add("wallpaper-" + wallpaper); });
+  const editorBody = root.querySelector<HTMLTextAreaElement>("#editor-body");
+  const editorNameInput = root.querySelector<HTMLInputElement>("#editor-name");
+  editorBody?.addEventListener("input", () => { editorContent = editorBody.value; });
+  editorNameInput?.addEventListener("input", () => { editorName = editorNameInput.value; });
   const terminalForm = root.querySelector<HTMLFormElement>("#terminal-form");
   terminalForm?.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -213,7 +227,9 @@ function runAction(action: string): void {
   if (action === "make-archive") {
     const entries: Record<string, Uint8Array> = {};
     files.filter(f => f.type === "text").forEach(f => { entries[f.name] = strToU8(f.content); });
-    const zipped = zipSync(entries);\n    const archiveBuffer = zipped.buffer.slice(zipped.byteOffset, zipped.byteOffset + zipped.byteLength) as ArrayBuffer;\n    download(new Blob([archiveBuffer], { type: "application/zip" }), "Crimson-Workspace.zip");
+    const zipped = zipSync(entries);
+    const archiveBuffer = zipped.buffer.slice(zipped.byteOffset, zipped.byteOffset + zipped.byteLength) as ArrayBuffer;
+    download(new Blob([archiveBuffer], { type: "application/zip" }), "Crimson-Workspace.zip");
     toast("Workspace archive created."); return;
   }
   if (action === "open-archive") { document.querySelector<HTMLInputElement>("#archive-import")?.click(); return; }
@@ -228,31 +244,55 @@ function download(blob: Blob, name: string): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url; link.download = name; link.click();
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function startDrag(event: PointerEvent): void {
   if ((event.target as HTMLElement).closest("button")) return;
-  const id = (event.currentTarget as HTMLElement).dataset.drag ?? "";
+  event.preventDefault();
+  const handle = event.currentTarget as HTMLElement;
+  const id = handle.dataset.drag ?? "";
   const win = windows.find(w => w.id === id);
-  const node = document.querySelector<HTMLElement>('[data-window="' + id + '"]');
-  if (!win || !node) return;
+  if (!win) return;
   const startX = event.clientX, startY = event.clientY, originX = win.x, originY = win.y;
-  node.setPointerCapture(event.pointerId);
-  const move = (e: PointerEvent) => { win.x = Math.max(0, originX + e.clientX - startX); win.y = Math.max(36, originY + e.clientY - startY); node.style.left = win.x + "px"; node.style.top = win.y + "px"; };
-  const stop = () => { node.removeEventListener("pointermove", move); node.removeEventListener("pointerup", stop); };
-  node.addEventListener("pointermove", move); node.addEventListener("pointerup", stop);
+  handle.setPointerCapture(event.pointerId);
+  const move = (e: PointerEvent) => {
+    win.x = Math.max(0, originX + e.clientX - startX);
+    win.y = Math.max(48, originY + e.clientY - startY);
+    const node = document.querySelector<HTMLElement>('[data-window="' + id + '"]');
+    if (node) { node.style.left = win.x + "px"; node.style.top = win.y + "px"; }
+  };
+  const stop = () => {
+    handle.removeEventListener("pointermove", move);
+    handle.removeEventListener("pointerup", stop);
+    handle.removeEventListener("pointercancel", stop);
+  };
+  handle.addEventListener("pointermove", move);
+  handle.addEventListener("pointerup", stop);
+  handle.addEventListener("pointercancel", stop);
 }
 function startResize(event: PointerEvent): void {
   event.stopPropagation();
-  const id = (event.currentTarget as HTMLElement).dataset.resize ?? "";
+  event.preventDefault();
+  const handle = event.currentTarget as HTMLElement;
+  const id = handle.dataset.resize ?? "";
   const win = windows.find(w => w.id === id);
-  const node = document.querySelector<HTMLElement>('[data-window="' + id + '"]');
-  if (!win || !node) return;
+  if (!win) return;
   const startX = event.clientX, startY = event.clientY, width = win.width, height = win.height;
-  node.setPointerCapture(event.pointerId);
-  const move = (e: PointerEvent) => { win.width = Math.max(360, width + e.clientX - startX); win.height = Math.max(250, height + e.clientY - startY); node.style.width = win.width + "px"; node.style.height = win.height + "px"; };
-  const stop = () => { node.removeEventListener("pointermove", move); node.removeEventListener("pointerup", stop); };
-  node.addEventListener("pointermove", move); node.addEventListener("pointerup", stop);
+  handle.setPointerCapture(event.pointerId);
+  const move = (e: PointerEvent) => {
+    win.width = Math.max(360, width + e.clientX - startX);
+    win.height = Math.max(250, height + e.clientY - startY);
+    const node = document.querySelector<HTMLElement>('[data-window="' + id + '"]');
+    if (node) { node.style.width = win.width + "px"; node.style.height = win.height + "px"; }
+  };
+  const stop = () => {
+    handle.removeEventListener("pointermove", move);
+    handle.removeEventListener("pointerup", stop);
+    handle.removeEventListener("pointercancel", stop);
+  };
+  handle.addEventListener("pointermove", move);
+  handle.addEventListener("pointerup", stop);
+  handle.addEventListener("pointercancel", stop);
 }
 function handleClick(event: Event): void {
   const target = (event.target as HTMLElement).closest<HTMLElement>("[data-app], [data-action]");
