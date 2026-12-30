@@ -15,7 +15,7 @@ const wallpaperCatalog = [
 {id:"lunar-circuit",name:"Lunar Circuit",category:"Lock Screen",description:"A quiet lunar surface traced with orbital lines.",file:"lunar-circuit.svg",thumb:"lunar-circuit-thumb.svg"},
 {id:"velvet-dunes",name:"Velvet Dunes",category:"Desktop",description:"Flowing sculptural dunes in warm burgundy and ash.",file:"velvet-dunes.svg",thumb:"velvet-dunes-thumb.svg"}
 ] as const;
-const wallpaperAsset=(file:string)=>import.meta.env.BASE_URL+"assets/wallpapers/"+file;
+const wallpaperAsset=(file:string)=>new URL("assets/wallpapers/"+file,document.baseURI).toString();
 let wallpaperCategory="All";
 let wallpaperTarget:"desktop"|"lock"|"both"="desktop";
 let selectedWallpaper="crimson-horizon";
