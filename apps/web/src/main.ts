@@ -29,7 +29,6 @@ let editorName = "Untitled.txt";
 let editorContent = "";
 let mediaUrl = "";
 let terminalHistory: string[] = [];
-let bootFinished = false;
 
 function loadState(): { files: VirtualFile[]; accent: string; wallpaper: string } {
   try {
@@ -163,11 +162,10 @@ function bindAppActions(root: HTMLElement): void {
     if (file.type === "text") { editorName = file.name; editorContent = file.content; openApp("editor"); }
     else toast("Folder navigation is coming in the filesystem phase.");
   }));
-  root.querySelectorAll<HTMLElement>("[data-action]").forEach(el => el.addEventListener("click", () => runAction(el.dataset.action ?? "")));
   const accentPicker = root.querySelector<HTMLInputElement>("#accent-picker");
   accentPicker?.addEventListener("input", () => { accent = accentPicker.value; applyAccent(); persist(); });
   const wallpaperPicker = root.querySelector<HTMLSelectElement>("#wallpaper-picker");
-  wallpaperPicker?.addEventListener("change", () => { wallpaper = wallpaperPicker.value; persist(); renderDesktop(); });
+  wallpaperPicker?.addEventListener("change", () => { wallpaper = wallpaperPicker.value; persist(); document.querySelector(".desktop")?.classList.remove("wallpaper-aurora", "wallpaper-midnight", "wallpaper-grid"); document.querySelector(".desktop")?.classList.add("wallpaper-" + wallpaper); });
   const terminalForm = root.querySelector<HTMLFormElement>("#terminal-form");
   terminalForm?.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -302,7 +300,6 @@ function boot(): void {
   if (!root) return;
   root.innerHTML = '<main class="boot-screen"><div class="boot-logo">C</div><div class="boot-wordmark">CRIMSON <span>OS</span></div><div class="boot-progress"><i></i></div><p>INITIALIZING WEBOS</p></main>';
   window.setTimeout(() => {
-    bootFinished = true;
     renderDesktop();
     bindImports();
   }, 900);
