@@ -160,7 +160,7 @@ function renderWindows(): void {
   bindAppActions(layer);
 }
 function renderApp(app: AppId): string {
-  if (app === "files") return `<div class="app-toolbar"><strong>Home</strong><button data-action="new-file">＋ New file</button><button data-action="upload-file">↑ Import</button><input id="file-import" type="file" hidden /></div><div class="file-grid">${files.map((file,i) => `<button class="file-tile" data-file-index="${i}"><span>${file.type === "folder" ? "▰" : "▤"}</span><b>${escapeHtml(file.name)}</b><small>${file.type === "folder" ? "Folder" : "Text document"}</small></button>`).join("")}</div><p class="muted app-footnote">Local workspace · ${files.length} items</p>`;
+  if (app === "files") return `<div class="app-toolbar"><strong>Home</strong><button data-action="new-file">＋ New file</button><button data-action="upload-file">↑ Import</button><input id="file-import" type="file" accept="text/*,.txt,.md,.json,.csv,.log,.html,.css,.js,.ts,.xml,.yaml,.yml" hidden /></div><div class="file-grid">${files.map((file,i) => `<button class="file-tile" data-file-index="${i}"><span>${file.type === "folder" ? "▰" : "▤"}</span><b>${escapeHtml(file.name)}</b><small>${file.type === "folder" ? "Folder" : "Text document"}</small></button>`).join("")}</div><p class="muted app-footnote">Local workspace · ${files.length} items</p>`;
   if (app === "editor") return `<div class="editor-toolbar"><input id="editor-name" value="${escapeHtml(editorName)}" aria-label="File name" /><button data-action="save-editor">Save to Files</button><button data-action="download-editor">Download</button></div><textarea id="editor-body" class="editor-body" spellcheck="false" placeholder="Start writing...">${escapeHtml(editorContent)}</textarea>`;
   if (app === "archive") return `<div class="app-toolbar"><strong>Archive Manager</strong><button data-action="make-archive">Create ZIP from text files</button><button data-action="open-archive">Open ZIP</button><input id="archive-import" type="file" accept=".zip,application/zip" hidden /></div><div class="empty-state"><span>▦</span><h3>Work with ZIP archives</h3><p>Create a ZIP from your saved text files or inspect and extract text files from an existing ZIP.</p></div>`;
   if (app === "image") return `<div class="app-toolbar"><strong>Image Viewer</strong><button data-action="open-image">Open image</button><input id="image-import" type="file" accept="image/*" hidden /></div><div id="image-stage" class="image-stage">${imageUrl ? '<img alt="Selected image" src="' + imageUrl + '" />' : '<div><span>▧</span><p>Choose an image to view it here.</p></div>'}</div>`;
@@ -314,6 +314,8 @@ function bindImports(): void {
     const file = input.files?.[0];
     if (!file) return;
     if (input.id === "file-import") {
+      const textExtension = /\\.(txt|md|json|csv|log|html|css|js|ts|xml|ya?ml)$/i.test(file.name);
+      if (!file.type.startsWith("text/") && !textExtension) { toast("File Manager currently imports text-based files only."); input.value = ""; return; }
       if (file.size > 2_000_000) { toast("Files must be 2 MB or smaller in this local workspace."); input.value = ""; return; }
       files.push({ name: file.name, content: await file.text(), type: "text", updated: Date.now() }); persist(); renderWindows(); toast("Imported " + file.name); input.value = "";
     } else if (input.id === "archive-import") {
