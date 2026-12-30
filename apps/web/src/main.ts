@@ -1,0 +1,310 @@
+import { strToU8, unzipSync, zipSync } from "fflate";
+import "./styles.css";
+
+type AppId = "files" | "editor" | "archive" | "image" | "media" | "terminal" | "settings" | "about";
+type WindowState = { id: string; app: AppId; title: string; x: number; y: number; width: number; height: number; z: number; minimized: boolean };
+type VirtualFile = { name: string; content: string; type: "text" | "folder"; updated: number };
+const STORAGE_KEY = "crimson-os-v1";
+const appInfo: Record<AppId, { title: string; icon: string }> = {
+  files: { title: "File Manager", icon: "▤" },
+  editor: { title: "Text Editor", icon: "✎" },
+  archive: { title: "Archive Manager", icon: "▦" },
+  image: { title: "Image Viewer", icon: "▧" },
+  media: { title: "Media", icon: "♫" },
+  terminal: { title: "Terminal", icon: ">_" },
+  settings: { title: "Settings", icon: "⚙" },
+  about: { title: "About Crimson OS", icon: "◈" }
+};
+const defaultFiles: VirtualFile[] = [
+  { name: "Welcome.txt", content: "Welcome to Crimson OS.\n\nYour browser-based desktop is ready. Open Settings to personalize your workspace.\n\nThis virtual file system is stored in this browser.", type: "text", updated: Date.now() },
+  { name: "Ideas.txt", content: "Things to build in Crimson OS:\n- A complete browser with a real proxy transport\n- Search with configurable providers\n- Shared desktop and Windows app foundations", type: "text", updated: Date.now() }
+];
+let files: VirtualFile[] = loadState().files;
+let windows: WindowState[] = [];
+let zCounter = 10;
+let activeWindow: string | null = null;
+let accent = loadState().accent;
+let wallpaper = loadState().wallpaper;
+let editorName = "Untitled.txt";
+let editorContent = "";
+let mediaUrl = "";
+let terminalHistory: string[] = [];
+let bootFinished = false;
+
+function loadState(): { files: VirtualFile[]; accent: string; wallpaper: string } {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return { files: defaultFiles, accent: "#e11d48", wallpaper: "aurora" };
+    const parsed = JSON.parse(raw) as Partial<{ files: VirtualFile[]; accent: string; wallpaper: string }>;
+    return {
+      files: Array.isArray(parsed.files) ? parsed.files : defaultFiles,
+      accent: typeof parsed.accent === "string" ? parsed.accent : "#e11d48",
+      wallpaper: typeof parsed.wallpaper === "string" ? parsed.wallpaper : "aurora"
+    };
+  } catch {
+    return { files: defaultFiles, accent: "#e11d48", wallpaper: "aurora" };
+  }
+}
+function persist(): void {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ files, accent, wallpaper })); }
+  catch { toast("Storage is full. Export or remove some files."); }
+}
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
+}
+function toast(message: string): void {
+  const node = document.createElement("div");
+  node.className = "toast";
+  node.textContent = message;
+  document.body.append(node);
+  window.setTimeout(() => node.remove(), 2600);
+}
+function appButton(id: AppId): string {
+  const info = appInfo[id];
+  return '<button class="app-launch" data-app="' + id + '"><span class="app-icon">' + info.icon + '</span><span>' + info.title + '</span></button>';
+}
+function renderDesktop(): void {
+  const root = document.querySelector<HTMLDivElement>("#app");
+  if (!root) return;
+  root.innerHTML = `
+    <main class="desktop wallpaper-${escapeHtml(wallpaper)}">
+      <header class="topbar">
+        <button class="brand" data-action="start"><span class="brand-mark">C</span> CRIMSON OS</button>
+        <div class="topbar-right"><span class="system-status"><i></i> WEBOS</span><span id="clock"></span><button class="top-icon" data-app="settings" aria-label="Settings">⚙</button></div>
+      </header>
+      <section class="desktop-shortcuts">
+        ${(["files", "editor", "archive", "image", "media", "terminal"] as AppId[]).map(id => '<button class="shortcut" data-app="' + id + '"><span>' + appInfo[id].icon + '</span>' + appInfo[id].title + '</button>').join("")}
+      </section>
+      <section id="window-layer" class="window-layer"></section>
+      <nav class="dock"><button class="dock-home" data-action="start">C</button>${(["files", "editor", "archive", "image", "media", "terminal", "settings"] as AppId[]).map(id => '<button class="dock-app" data-app="' + id + '" title="' + appInfo[id].title + '">' + appInfo[id].icon + '</button>').join("")}<span class="dock-divider"></span><button class="dock-app" data-app="about" title="About">◈</button></nav>
+      <section id="start-menu" class="start-menu hidden"><div class="start-heading"><div><small>WELCOME TO</small><h2>Crimson OS</h2></div><button data-action="close-start">×</button></div><div class="start-search">⌕ <span>Find apps and files</span></div><div class="start-label">PINNED</div><div class="start-grid">${(["files", "editor", "archive", "image", "media", "terminal", "settings", "about"] as AppId[]).map(appButton).join("")}</div><div class="start-footer"><span>Crimson OS WebOS</span><button data-action="reset">Reset workspace</button></div></section>
+    </main>`;
+  applyAccent();
+  updateClock();
+  renderWindows();
+  root.addEventListener("click", handleClick);
+  window.setInterval(updateClock, 1000);
+}
+function applyAccent(): void {
+  document.documentElement.style.setProperty("--accent", accent);
+}
+function updateClock(): void {
+  const node = document.querySelector<HTMLElement>("#clock");
+  if (node) node.textContent = new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date()).toUpperCase();
+}
+function openApp(app: AppId): void {
+  const existing = windows.find(w => w.app === app && !w.minimized);
+  if (existing) { focusWindow(existing.id); return; }
+  const id = app + "-" + Math.random().toString(36).slice(2, 8);
+  const offset = windows.length * 28;
+  windows.push({ id, app, title: appInfo[app].title, x: Math.max(24, 130 + offset), y: Math.max(64, 90 + offset), width: app === "files" ? 720 : 640, height: app === "files" ? 470 : 430, z: ++zCounter, minimized: false });
+  activeWindow = id;
+  renderWindows();
+}
+function focusWindow(id: string): void {
+  const win = windows.find(w => w.id === id);
+  if (!win) return;
+  win.minimized = false;
+  win.z = ++zCounter;
+  activeWindow = id;
+  renderWindows();
+}
+function closeWindow(id: string): void {
+  windows = windows.filter(w => w.id !== id);
+  if (activeWindow === id) activeWindow = windows.filter(w => !w.minimized).sort((a,b) => b.z-a.z)[0]?.id ?? null;
+  renderWindows();
+}
+function renderWindows(): void {
+  const layer = document.querySelector<HTMLElement>("#window-layer");
+  if (!layer) return;
+  layer.innerHTML = windows.filter(w => !w.minimized).map(w => `
+    <article class="window ${activeWindow === w.id ? "focused" : ""}" data-window="${w.id}" style="left:${w.x}px;top:${w.y}px;width:${w.width}px;height:${w.height}px;z-index:${w.z}">
+      <header class="window-titlebar" data-drag="${w.id}"><div class="window-title"><span>${appInfo[w.app].icon}</span>${w.title}</div><div class="window-controls"><button data-win-action="minimize" data-id="${w.id}" aria-label="Minimize">−</button><button data-win-action="close" data-id="${w.id}" aria-label="Close">×</button></div></header>
+      <div class="window-content">${renderApp(w.app)}</div><div class="resize-handle" data-resize="${w.id}"></div>
+    </article>`).join("");
+  layer.querySelectorAll<HTMLElement>(".window").forEach(el => {
+    el.addEventListener("pointerdown", () => focusWindow(el.dataset.window ?? ""));
+  });
+  layer.querySelectorAll<HTMLElement>("[data-drag]").forEach(el => {
+    el.addEventListener("pointerdown", startDrag);
+  });
+  layer.querySelectorAll<HTMLElement>("[data-resize]").forEach(el => {
+    el.addEventListener("pointerdown", startResize);
+  });
+  layer.querySelectorAll<HTMLButtonElement>("[data-win-action]").forEach(btn => {
+    btn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const id = btn.dataset.id ?? "";
+      if (btn.dataset.winAction === "close") closeWindow(id);
+      if (btn.dataset.winAction === "minimize") {
+        const win = windows.find(w => w.id === id);
+        if (win) win.minimized = true;
+        activeWindow = null;
+        renderWindows();
+      }
+    });
+  });
+  bindAppActions(layer);
+}
+function renderApp(app: AppId): string {
+  if (app === "files") return `<div class="app-toolbar"><strong>Home</strong><button data-action="new-file">＋ New file</button><button data-action="upload-file">↑ Import</button><input id="file-import" type="file" hidden /></div><div class="file-grid">${files.map((file,i) => `<button class="file-tile" data-file-index="${i}"><span>${file.type === "folder" ? "▰" : "▤"}</span><b>${escapeHtml(file.name)}</b><small>${file.type === "folder" ? "Folder" : "Text document"}</small></button>`).join("")}</div><p class="muted app-footnote">Local workspace · ${files.length} items</p>`;
+  if (app === "editor") return `<div class="editor-toolbar"><input id="editor-name" value="${escapeHtml(editorName)}" aria-label="File name" /><button data-action="save-editor">Save to Files</button><button data-action="download-editor">Download</button></div><textarea id="editor-body" class="editor-body" spellcheck="false" placeholder="Start writing...">${escapeHtml(editorContent)}</textarea>`;
+  if (app === "archive") return `<div class="app-toolbar"><strong>Archive Manager</strong><button data-action="make-archive">Create ZIP from text files</button><button data-action="open-archive">Open ZIP</button><input id="archive-import" type="file" accept=".zip,application/zip" hidden /></div><div class="empty-state"><span>▦</span><h3>Work with ZIP archives</h3><p>Create a ZIP from your saved text files or inspect and extract text files from an existing ZIP.</p></div>`;
+  if (app === "image") return `<div class="app-toolbar"><strong>Image Viewer</strong><button data-action="open-image">Open image</button><input id="image-import" type="file" accept="image/*" hidden /></div><div id="image-stage" class="image-stage"><div><span>▧</span><p>Choose an image to view it here.</p></div></div>`;
+  if (app === "media") return `<div class="media-view"><div class="media-art">♫</div><h2>Media Player</h2><p class="muted">Play a local audio or video file.</p><input id="media-import" type="file" accept="audio/*,video/*" /><video id="media-player" controls></video></div>`;
+  if (app === "terminal") return `<div class="terminal"><div class="terminal-output">${terminalHistory.map(line => "<div>" + escapeHtml(line) + "</div>").join("")}<div>Crimson OS Terminal · built-in commands only</div></div><form id="terminal-form"><label>crimson@webos:~$ <input id="terminal-input" autocomplete="off" spellcheck="false" /></label></form></div>`;
+  if (app === "settings") return `<div class="settings-page"><h2>Personalization</h2><p class="muted">Make this workspace yours.</p><label class="setting-row">Accent color <input id="accent-picker" type="color" value="${escapeHtml(accent)}" /></label><label class="setting-row">Wallpaper <select id="wallpaper-picker"><option value="aurora" ${wallpaper === "aurora" ? "selected" : ""}>Crimson Aurora</option><option value="midnight" ${wallpaper === "midnight" ? "selected" : ""}>Midnight</option><option value="grid" ${wallpaper === "grid" ? "selected" : ""}>Grid</option></select></label><div class="settings-divider"></div><h3>Storage</h3><p class="muted">Your files and preferences are stored locally in this browser.</p><button data-action="export-data">Export workspace data</button><button class="danger-button" data-action="reset">Reset workspace</button></div>`;
+  return `<div class="about-page"><div class="about-logo">C</div><h1>Crimson OS</h1><p>Version 0.1.0 · WebOS</p><p class="muted">A browser-based desktop environment built as the foundation for the Crimson OS platform.</p><div class="about-status"><span>●</span> Desktop shell running</div></div>`;
+}
+function bindAppActions(root: HTMLElement): void {
+  root.querySelectorAll<HTMLButtonElement>("[data-file-index]").forEach(btn => btn.addEventListener("click", () => {
+    const file = files[Number(btn.dataset.fileIndex)];
+    if (!file) return;
+    if (file.type === "text") { editorName = file.name; editorContent = file.content; openApp("editor"); }
+    else toast("Folder navigation is coming in the filesystem phase.");
+  }));
+  root.querySelectorAll<HTMLElement>("[data-action]").forEach(el => el.addEventListener("click", () => runAction(el.dataset.action ?? "")));
+  const accentPicker = root.querySelector<HTMLInputElement>("#accent-picker");
+  accentPicker?.addEventListener("input", () => { accent = accentPicker.value; applyAccent(); persist(); });
+  const wallpaperPicker = root.querySelector<HTMLSelectElement>("#wallpaper-picker");
+  wallpaperPicker?.addEventListener("change", () => { wallpaper = wallpaperPicker.value; persist(); renderDesktop(); });
+  const terminalForm = root.querySelector<HTMLFormElement>("#terminal-form");
+  terminalForm?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const input = root.querySelector<HTMLInputElement>("#terminal-input");
+    const command = input?.value.trim() ?? "";
+    if (!command) return;
+    const output: Record<string,string> = {
+      help: "Commands: help, date, clear, ls, cat <filename>, version, whoami",
+      date: new Date().toString(),
+      version: "Crimson OS WebOS 0.1.0",
+      whoami: "guest",
+      ls: files.map(f => f.name).join("  ") || "(empty)"
+    };
+    if (command === "clear") terminalHistory = [];
+    else if (command.startsWith("cat ")) {
+      const name = command.slice(4);
+      const file = files.find(f => f.name === name);
+      terminalHistory.push("crimson@webos:~$ " + command, file?.content ?? "File not found.");
+    } else terminalHistory.push("crimson@webos:~$ " + command, output[command] ?? "Command not found. Type help.");
+    renderWindows();
+  });
+}
+function runAction(action: string): void {
+  if (action === "close-start") { document.querySelector("#start-menu")?.classList.add("hidden"); return; }
+  if (action === "new-file") {
+    const name = window.prompt("New file name", "New document.txt");
+    if (!name?.trim()) return;
+    files.push({ name: name.trim(), content: "", type: "text", updated: Date.now() }); persist(); renderWindows(); return;
+  }
+  if (action === "upload-file") { document.querySelector<HTMLInputElement>("#file-import")?.click(); return; }
+  if (action === "save-editor") {
+    const name = document.querySelector<HTMLInputElement>("#editor-name")?.value.trim() || "Untitled.txt";
+    const content = document.querySelector<HTMLTextAreaElement>("#editor-body")?.value ?? "";
+    editorName = name; editorContent = content;
+    const existing = files.find(f => f.name === name);
+    if (existing) { existing.content = content; existing.updated = Date.now(); }
+    else files.push({ name, content, type: "text", updated: Date.now() });
+    persist(); toast("Saved to File Manager."); return;
+  }
+  if (action === "download-editor") {
+    const name = document.querySelector<HTMLInputElement>("#editor-name")?.value || "Untitled.txt";
+    const content = document.querySelector<HTMLTextAreaElement>("#editor-body")?.value ?? "";
+    download(new Blob([content], { type: "text/plain" }), name); return;
+  }
+  if (action === "make-archive") {
+    const entries: Record<string, Uint8Array> = {};
+    files.filter(f => f.type === "text").forEach(f => { entries[f.name] = strToU8(f.content); });
+    download(new Blob([zipSync(entries) as BlobPart], { type: "application/zip" }), "Crimson-Workspace.zip");
+    toast("Workspace archive created."); return;
+  }
+  if (action === "open-archive") { document.querySelector<HTMLInputElement>("#archive-import")?.click(); return; }
+  if (action === "open-image") { document.querySelector<HTMLInputElement>("#image-import")?.click(); return; }
+  if (action === "export-data") { download(new Blob([JSON.stringify({ files, accent, wallpaper }, null, 2)], { type: "application/json" }), "crimson-workspace.json"); return; }
+  if (action === "reset") {
+    if (!window.confirm("Reset local Crimson OS workspace and preferences?")) return;
+    localStorage.removeItem(STORAGE_KEY); window.location.reload(); return;
+  }
+}
+function download(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url; link.download = name; link.click();
+  URL.revokeObjectURL(url);
+}
+function startDrag(event: PointerEvent): void {
+  if ((event.target as HTMLElement).closest("button")) return;
+  const id = (event.currentTarget as HTMLElement).dataset.drag ?? "";
+  const win = windows.find(w => w.id === id);
+  const node = document.querySelector<HTMLElement>('[data-window="' + id + '"]');
+  if (!win || !node) return;
+  const startX = event.clientX, startY = event.clientY, originX = win.x, originY = win.y;
+  node.setPointerCapture(event.pointerId);
+  const move = (e: PointerEvent) => { win.x = Math.max(0, originX + e.clientX - startX); win.y = Math.max(36, originY + e.clientY - startY); node.style.left = win.x + "px"; node.style.top = win.y + "px"; };
+  const stop = () => { node.removeEventListener("pointermove", move); node.removeEventListener("pointerup", stop); };
+  node.addEventListener("pointermove", move); node.addEventListener("pointerup", stop);
+}
+function startResize(event: PointerEvent): void {
+  event.stopPropagation();
+  const id = (event.currentTarget as HTMLElement).dataset.resize ?? "";
+  const win = windows.find(w => w.id === id);
+  const node = document.querySelector<HTMLElement>('[data-window="' + id + '"]');
+  if (!win || !node) return;
+  const startX = event.clientX, startY = event.clientY, width = win.width, height = win.height;
+  node.setPointerCapture(event.pointerId);
+  const move = (e: PointerEvent) => { win.width = Math.max(360, width + e.clientX - startX); win.height = Math.max(250, height + e.clientY - startY); node.style.width = win.width + "px"; node.style.height = win.height + "px"; };
+  const stop = () => { node.removeEventListener("pointermove", move); node.removeEventListener("pointerup", stop); };
+  node.addEventListener("pointermove", move); node.addEventListener("pointerup", stop);
+}
+function handleClick(event: Event): void {
+  const target = (event.target as HTMLElement).closest<HTMLElement>("[data-app], [data-action]");
+  if (!target) return;
+  if (target.dataset.app) {
+    const app = target.dataset.app as AppId;
+    if (app in appInfo) openApp(app);
+    document.querySelector("#start-menu")?.classList.add("hidden");
+  } else if (target.dataset.action === "start") document.querySelector("#start-menu")?.classList.toggle("hidden");
+  else runAction(target.dataset.action ?? "");
+}
+function bindImports(): void {
+  document.addEventListener("change", async (event) => {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (input.id === "file-import") {
+      files.push({ name: file.name, content: await file.text(), type: "text", updated: Date.now() }); persist(); renderWindows(); toast("Imported " + file.name); input.value = "";
+    } else if (input.id === "archive-import") {
+      try {
+        const archive = unzipSync(new Uint8Array(await file.arrayBuffer()));
+        let count = 0;
+        for (const [name, data] of Object.entries(archive)) {
+          if (name.endsWith("/") || name.includes("..") || name.startsWith("/")) continue;
+          if (data.byteLength > 2_000_000) continue;
+          files.push({ name: name.split("/").pop() || name, content: new TextDecoder().decode(data), type: "text", updated: Date.now() }); count++;
+        }
+        persist(); renderWindows(); toast("Imported " + count + " archive entries.");
+      } catch { toast("That ZIP file could not be opened."); }
+      input.value = "";
+    } else if (input.id === "image-import") {
+      const url = URL.createObjectURL(file);
+      const stage = document.querySelector("#image-stage");
+      if (stage) stage.innerHTML = '<img alt="Selected image" src="' + url + '" />';
+      input.value = "";
+    } else if (input.id === "media-import") {
+      const player = document.querySelector<HTMLVideoElement>("#media-player");
+      if (player) { if (mediaUrl) URL.revokeObjectURL(mediaUrl); mediaUrl = URL.createObjectURL(file); player.src = mediaUrl; void player.play().catch(() => undefined); }
+      input.value = "";
+    }
+  });
+}
+function boot(): void {
+  const root = document.querySelector<HTMLDivElement>("#app");
+  if (!root) return;
+  root.innerHTML = '<main class="boot-screen"><div class="boot-logo">C</div><div class="boot-wordmark">CRIMSON <span>OS</span></div><div class="boot-progress"><i></i></div><p>INITIALIZING WEBOS</p></main>';
+  window.setTimeout(() => {
+    bootFinished = true;
+    renderDesktop();
+    bindImports();
+  }, 900);
+}
+boot();
