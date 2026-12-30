@@ -1,2 +1,147 @@
-# Crimson-OS
-A modern web-based operating system built with TypeScript. Crimson OS features a desktop environment with movable windows, built-in applications, file management, a browser, search, customizable settings and persistent storage. Designed to evolve into a Windows desktop application and eventually a standalone operating system.
+# 🔴 Crimson OS
+
+**A modern operating system experience built for the web and beyond.**
+
+Crimson OS is an ambitious operating system project focused on bringing a full desktop computing experience to the browser. Built with TypeScript and modern web technologies, it aims to provide a customizable desktop environment with functional applications, system services, file management, browsing and more.
+
+The long-term vision is to evolve Crimson OS from a WebOS into a native Windows desktop application and eventually a standalone operating system.
+
+---
+
+## 🚀 Vision
+
+Crimson OS is designed to be more than a desktop-themed website. The goal is to create a functional and extensible operating system environment with its own application ecosystem and shared system architecture.
+
+The project follows three major development goals:
+
+- **Crimson WebOS:** A fully functional browser-based desktop environment.
+- **Crimson Desktop:** A Windows executable powered by the shared Crimson OS architecture.
+- **Crimson Native:** A future standalone operating system built on a dedicated native foundation.
+
+Development is currently focused on Crimson WebOS and Crimson Desktop.
+
+## ✨ Planned Features
+
+- Complete desktop environment
+- Customizable desktop and wallpapers
+- Multi-window management
+- Application dock and system interface
+- Persistent settings and user data
+- Integrated file management
+- Built-in browser and search functionality
+- Extensible application architecture
+- Shared components between WebOS and desktop
+- Future native system integration
+
+## 🧰 Built-in Applications
+
+Crimson OS is planned to include seven core system applications:
+
+| Application | Purpose |
+|---|---|
+| Text Editor | Create and edit text files |
+| Archive Manager | Manage compressed archives |
+| File Manager | Browse and organize files |
+| Image Viewer | View supported image formats |
+| Media | Access and play supported media |
+| Terminal | Interact with system services and commands |
+| Settings | Configure and manage Crimson OS |
+
+## 🌐 Crimson Ecosystem
+
+Crimson OS will also serve as the foundation for a wider collection of applications and services.
+
+| Project | Description |
+|---|---|
+| CrimLive | Livestreaming platform |
+| CrimWiki | Encyclopedia |
+| CrimTok | Short-form video platform |
+| Crimify | Music streaming platform |
+| CrimBlox | Gaming platform |
+| CrimBlox Studio | Game creation environment |
+| CrimCord | Communication platform |
+| CrimAI | AI-powered platform |
+| CrimSearch | Search engine |
+| Crimson Code | Development environment |
+| Crimson Cloud | Cloud platform |
+
+These projects are part of the broader Crimson ecosystem and are planned to integrate with Crimson OS.
+
+## 🏗️ Technology
+
+The project is being designed around a modular architecture.
+
+| Technology | Intended Role |
+|---|---|
+| TypeScript | Application and system logic |
+| HTML / CSS | User interface |
+| Node.js | Backend services |
+| Rust | Native desktop integration |
+| Tauri 2 | Windows desktop application |
+| WebAssembly | Portable compiled components |
+| IndexedDB | Browser-side persistent storage |
+| SQLite | Desktop structured storage |
+
+## 📁 Architecture
+
+Crimson OS uses a modular monorepo structure to keep the desktop environment, backend and shared packages organized.
+
+```text
+Crimson-OS/
+├── apps/
+│   ├── web/
+│   ├── server/
+│   └── desktop/
+├── packages/
+│   ├── core/
+│   ├── ui/
+│   ├── browser/
+│   ├── search/
+│   ├── filesystem/
+│   ├── settings/
+│   └── shared/
+├── services/
+│   ├── proxy/
+│   └── search/
+├── assets/
+├── tests/
+├── docs/
+├── package.json
+├── pnpm-workspace.yaml
+└── README.md
+```
+
+## 🛠️ Development Status
+
+<sub>Crimson OS is actively being developed. Features listed in this README represent the project's direction and may not yet be implemented.</sub>
+
+| Component | Status |
+|---|---|
+| Project foundation | In development |
+| WebOS desktop | Planned |
+| Window manager | Planned |
+| Application system | Planned |
+| File management | Planned |
+| Browser integration | Planned |
+| Search engine | Planned |
+| Built-in applications | Planned |
+| Windows desktop build | Planned |
+| Standalone OS | Long-term vision |
+
+## 💻 Getting Started
+
+Development instructions and installation requirements will be added as the initial project foundation is implemented.
+
+## 🤝 Contributing
+
+Contributions, ideas, feedback and technical improvements are welcome as the project develops.
+
+Please open an issue to discuss major changes before submitting significant contributions.
+
+## 📜 License
+
+The project's license will be established before public distribution.
+
+---
+
+**Crimson OS — Beyond the desktop.**
