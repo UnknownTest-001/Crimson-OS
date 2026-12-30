@@ -117,20 +117,43 @@ Crimson-OS/
 
 | Component | Status |
 |---|---|
-| Project foundation | In development |
-| WebOS desktop | Planned |
-| Window manager | Planned |
-| Application system | Planned |
-| File management | Planned |
-| Browser integration | Planned |
-| Search engine | Planned |
-| Built-in applications | Planned |
-| Windows desktop build | Planned |
+| Project foundation | Initial workspace committed |
+| WebOS desktop | Initial shell implemented |
+| Window manager | Basic move, resize, minimize, close and focus |
+| Application system | Initial built-in app surfaces |
+| File management | Local text-file workspace |
+| Archive Manager | ZIP import and export for text files |
+| Text Editor | Editing, saving and downloading text |
+| Image Viewer | Local image preview |
+| Media | Local audio/video playback |
+| Terminal | Safe built-in informational commands |
+| Settings | Accent, wallpaper and workspace export/reset |
+| Browser proxy | Not implemented yet |
+| Search engine | Not implemented yet |
+| Windows desktop build | Not implemented yet |
 | Standalone OS | Long-term vision |
 
 ## 💻 Getting Started
 
-Development instructions and installation requirements will be added as the initial project foundation is implemented.
+### Requirements
+
+- Node.js 20 or newer
+- pnpm 10 or newer
+
+### Run the WebOS
+
+```bash
+pnpm install
+pnpm dev
+```
+
+### Build the WebOS
+
+```bash
+pnpm build
+```
+
+The static production output is generated in `apps/web/dist`. Browser data is currently stored locally in the browser. The browser proxy, remote search service, account sync and Windows desktop packaging are separate upcoming implementation phases.
 
 ## 🤝 Contributing
 
