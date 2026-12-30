@@ -133,6 +133,14 @@ Crimson-OS/
 | Windows desktop build | Not implemented yet |
 | Standalone OS | Long-term vision |
 
+## 🌐 Live WebOS Preview
+
+The WebOS is configured to deploy automatically to GitHub Pages from the `main` branch:
+
+- https://unknowntest-001.github.io/Crimson-OS/
+
+The first deployment becomes available after the GitHub Actions Pages workflow completes successfully. The current preview is a frontend-only build; server-backed proxy and search services are not included yet.
+
 ## 💻 Getting Started
 
 ### Requirements
