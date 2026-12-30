@@ -28,6 +28,7 @@ let wallpaper = loadState().wallpaper;
 let editorName = "Untitled.txt";
 let editorContent = "";
 let mediaUrl = "";
+let imageUrl = "";
 let terminalHistory: string[] = [];
 
 function loadState(): { files: VirtualFile[]; accent: string; wallpaper: string } {
@@ -119,6 +120,9 @@ function focusWindow(id: string): void {
   });
 }
 function closeWindow(id: string): void {
+  const closing = windows.find(w => w.id === id);
+  if (closing?.app === "image" && imageUrl) { URL.revokeObjectURL(imageUrl); imageUrl = ""; }
+  if (closing?.app === "media" && mediaUrl) { URL.revokeObjectURL(mediaUrl); mediaUrl = ""; }
   windows = windows.filter(w => w.id !== id);
   if (activeWindow === id) activeWindow = windows.filter(w => !w.minimized).sort((a,b) => b.z-a.z)[0]?.id ?? null;
   renderWindows();
@@ -159,8 +163,8 @@ function renderApp(app: AppId): string {
   if (app === "files") return `<div class="app-toolbar"><strong>Home</strong><button data-action="new-file">＋ New file</button><button data-action="upload-file">↑ Import</button><input id="file-import" type="file" hidden /></div><div class="file-grid">${files.map((file,i) => `<button class="file-tile" data-file-index="${i}"><span>${file.type === "folder" ? "▰" : "▤"}</span><b>${escapeHtml(file.name)}</b><small>${file.type === "folder" ? "Folder" : "Text document"}</small></button>`).join("")}</div><p class="muted app-footnote">Local workspace · ${files.length} items</p>`;
   if (app === "editor") return `<div class="editor-toolbar"><input id="editor-name" value="${escapeHtml(editorName)}" aria-label="File name" /><button data-action="save-editor">Save to Files</button><button data-action="download-editor">Download</button></div><textarea id="editor-body" class="editor-body" spellcheck="false" placeholder="Start writing...">${escapeHtml(editorContent)}</textarea>`;
   if (app === "archive") return `<div class="app-toolbar"><strong>Archive Manager</strong><button data-action="make-archive">Create ZIP from text files</button><button data-action="open-archive">Open ZIP</button><input id="archive-import" type="file" accept=".zip,application/zip" hidden /></div><div class="empty-state"><span>▦</span><h3>Work with ZIP archives</h3><p>Create a ZIP from your saved text files or inspect and extract text files from an existing ZIP.</p></div>`;
-  if (app === "image") return `<div class="app-toolbar"><strong>Image Viewer</strong><button data-action="open-image">Open image</button><input id="image-import" type="file" accept="image/*" hidden /></div><div id="image-stage" class="image-stage"><div><span>▧</span><p>Choose an image to view it here.</p></div></div>`;
-  if (app === "media") return `<div class="media-view"><div class="media-art">♫</div><h2>Media Player</h2><p class="muted">Play a local audio or video file.</p><input id="media-import" type="file" accept="audio/*,video/*" /><video id="media-player" controls></video></div>`;
+  if (app === "image") return `<div class="app-toolbar"><strong>Image Viewer</strong><button data-action="open-image">Open image</button><input id="image-import" type="file" accept="image/*" hidden /></div><div id="image-stage" class="image-stage">${imageUrl ? '<img alt="Selected image" src="' + imageUrl + '" />' : '<div><span>▧</span><p>Choose an image to view it here.</p></div>'}</div>`;
+  if (app === "media") return `<div class="media-view"><div class="media-art">♫</div><h2>Media Player</h2><p class="muted">Play a local audio or video file.</p><input id="media-import" type="file" accept="audio/*,video/*" /><video id="media-player" controls ${mediaUrl ? 'src="' + mediaUrl + '"' : ""}></video></div>`;
   if (app === "terminal") return `<div class="terminal"><div class="terminal-output">${terminalHistory.map(line => "<div>" + escapeHtml(line) + "</div>").join("")}<div>Crimson OS Terminal · built-in commands only</div></div><form id="terminal-form"><label>crimson@webos:~$ <input id="terminal-input" autocomplete="off" spellcheck="false" /></label></form></div>`;
   if (app === "settings") return `<div class="settings-page"><h2>Personalization</h2><p class="muted">Make this workspace yours.</p><label class="setting-row">Accent color <input id="accent-picker" type="color" value="${escapeHtml(accent)}" /></label><label class="setting-row">Wallpaper <select id="wallpaper-picker"><option value="aurora" ${wallpaper === "aurora" ? "selected" : ""}>Crimson Aurora</option><option value="midnight" ${wallpaper === "midnight" ? "selected" : ""}>Midnight</option><option value="grid" ${wallpaper === "grid" ? "selected" : ""}>Grid</option></select></label><div class="settings-divider"></div><h3>Storage</h3><p class="muted">Your files and preferences are stored locally in this browser.</p><button data-action="export-data">Export workspace data</button><button class="danger-button" data-action="reset">Reset workspace</button></div>`;
   return `<div class="about-page"><div class="about-logo">C</div><h1>Crimson OS</h1><p>Version 0.1.0 · WebOS</p><p class="muted">A browser-based desktop environment built as the foundation for the Crimson OS platform.</p><div class="about-status"><span>●</span> Desktop shell running</div></div>`;
@@ -310,6 +314,7 @@ function bindImports(): void {
     const file = input.files?.[0];
     if (!file) return;
     if (input.id === "file-import") {
+      if (file.size > 2_000_000) { toast("Files must be 2 MB or smaller in this local workspace."); input.value = ""; return; }
       files.push({ name: file.name, content: await file.text(), type: "text", updated: Date.now() }); persist(); renderWindows(); toast("Imported " + file.name); input.value = "";
     } else if (input.id === "archive-import") {
       try {
@@ -324,9 +329,9 @@ function bindImports(): void {
       } catch { toast("That ZIP file could not be opened."); }
       input.value = "";
     } else if (input.id === "image-import") {
-      const url = URL.createObjectURL(file);
-      const stage = document.querySelector("#image-stage");
-      if (stage) stage.innerHTML = '<img alt="Selected image" src="' + url + '" />';
+      if (imageUrl) URL.revokeObjectURL(imageUrl);
+      imageUrl = URL.createObjectURL(file);
+      renderWindows();
       input.value = "";
     } else if (input.id === "media-import") {
       const player = document.querySelector<HTMLVideoElement>("#media-player");
