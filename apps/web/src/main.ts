@@ -213,7 +213,7 @@ function runAction(action: string): void {
   if (action === "make-archive") {
     const entries: Record<string, Uint8Array> = {};
     files.filter(f => f.type === "text").forEach(f => { entries[f.name] = strToU8(f.content); });
-    download(new Blob([zipSync(entries) as BlobPart], { type: "application/zip" }), "Crimson-Workspace.zip");
+    const zipped = zipSync(entries);\n    const archiveBuffer = zipped.buffer.slice(zipped.byteOffset, zipped.byteOffset + zipped.byteLength) as ArrayBuffer;\n    download(new Blob([archiveBuffer], { type: "application/zip" }), "Crimson-Workspace.zip");
     toast("Workspace archive created."); return;
   }
   if (action === "open-archive") { document.querySelector<HTMLInputElement>("#archive-import")?.click(); return; }
