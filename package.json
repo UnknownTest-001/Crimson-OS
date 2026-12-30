@@ -1,0 +1,13 @@
+{
+  "name": "crimson-os",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A modern WebOS evolving into a desktop operating system.",
+  "type": "module",
+  "packageManager": "pnpm@10.0.0",
+  "scripts": {
+    "dev": "pnpm --filter @crimson/web dev",
+    "build": "pnpm --filter @crimson/web build",
+    "typecheck": "pnpm --filter @crimson/web typecheck"
+  }
+}
