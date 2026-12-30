@@ -314,7 +314,9 @@ function bindImports(): void {
     const file = input.files?.[0];
     if (!file) return;
     if (input.id === "file-import") {
-      const textExtension = /\\.(txt|md|json|csv|log|html|css|js|ts|xml|ya?ml)$/i.test(file.name);
+      const extension = file.name.toLowerCase().split(".").pop() ?? "";
+      const textExtensions = new Set(["txt", "md", "json", "csv", "log", "html", "css", "js", "ts", "xml", "yaml", "yml"]);
+      const textExtension = textExtensions.has(extension);
       if (!file.type.startsWith("text/") && !textExtension) { toast("File Manager currently imports text-based files only."); input.value = ""; return; }
       if (file.size > 2_000_000) { toast("Files must be 2 MB or smaller in this local workspace."); input.value = ""; return; }
       files.push({ name: file.name, content: await file.text(), type: "text", updated: Date.now() }); persist(); renderWindows(); toast("Imported " + file.name); input.value = "";
