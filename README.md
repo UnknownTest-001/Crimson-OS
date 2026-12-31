@@ -135,11 +135,11 @@ Crimson-OS/
 
 ## 🌐 Live WebOS Preview
 
-The WebOS is configured to deploy automatically to GitHub Pages from the `main` branch:
+The WebOS has a GitHub Pages preview workflow and a separate Cloudflare Pages production build:
 
 - https://unknowntest-001.github.io/Crimson-OS/
 
-The first deployment becomes available after the GitHub Actions Pages workflow completes successfully. The current preview is a frontend-only build; server-backed proxy and search services are not included yet.
+The GitHub Pages preview uses the `/Crimson-OS/` base path. Cloudflare Pages uses the dedicated `build:cloudflare` script and serves from the domain root. The current WebOS is a frontend-only build; server-backed proxy and search services are not included yet.
 
 ## 💻 Getting Started
 
@@ -160,6 +160,20 @@ pnpm dev
 ```bash
 pnpm build
 ```
+
+### Build for Cloudflare Pages
+
+Cloudflare Pages should be connected to this GitHub repository with these settings:
+
+| Setting | Value |
+|---|---|
+| Production branch | `main` |
+| Root directory | `/` (repository root) |
+| Build command | `corepack enable && corepack prepare pnpm@10.0.0 --activate && pnpm install --no-frozen-lockfile && pnpm --filter @crimson/web build:cloudflare` |
+| Build output directory | `apps/web/dist` |
+| Environment variable | `NODE_VERSION=20` |
+
+The Cloudflare build uses Vite's `cloudflare` mode so assets resolve from `/` on the Pages domain. The regular build remains configured for the GitHub Pages project URL.
 
 The static production output is generated in `apps/web/dist`. Browser data is currently stored locally in the browser. The browser proxy, remote search service, account sync and Windows desktop packaging are separate upcoming implementation phases.
 
