@@ -31,8 +31,8 @@
   radial-gradient(ellipse 59% 26% at 70% 22%,transparent 57%,rgba(153,5,35,.8) 58%,rgba(220,20,60,.12) 59.2%,transparent 62%),
   radial-gradient(ellipse 63% 29% at 68% 27%,transparent 58%,rgba(117,0,29,.9) 59%,rgba(220,20,60,.12) 60.2%,transparent 63%),
   radial-gradient(ellipse 72% 33% at 67% 33%,transparent 58%,rgba(90,0,24,.9) 59%,rgba(220,20,60,.09) 60.5%,transparent 64%),
-  repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px),
-  repeating-linear-gradient(90deg,rgba(255,255,255,.012) 0 1px,transparent 1px 4px);
+  repeating-radial-gradient(circle at 13% 17%,rgba(255,255,255,.034) 0 .45px,transparent .8px 2.8px),
+  repeating-radial-gradient(circle at 71% 62%,rgba(255,255,255,.02) 0 .4px,transparent .75px 3.1px);
  filter:blur(1.5px);mix-blend-mode:screen;
 }
 .desktop[data-wallpaper="obsidian-bloom"]::before{z-index:1}
@@ -78,7 +78,23 @@
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
-:root{font-size:14px}
-.workspace-pill{width:34px;height:34px}
+:root{
+  font-size:16px;
+  --type-display:clamp(2rem,3.5vw,3.25rem);
+  --type-title:1.375rem;
+  --type-body:1rem;
+  --type-label:.75rem;
+  --line-display:1.08;
+  --line-body:1.5;
+  --weight-regular:400;
+  --weight-medium:500;
+  --weight-semibold:600;
+  --weight-bold:700;
+}
+.workspace-pill{width:36px;height:36px}
 .dock-app,.dock-brand{width:44px;height:44px}
-.top-btn{width:36px;height:36px}
+.top-btn{width:40px;height:40px}
+@media(max-width:700px){
+  .dock-app,.dock-brand{width:36px;height:36px}
+  .top-btn{width:34px;height:34px}
+}
