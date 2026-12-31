@@ -54,7 +54,7 @@ function updateDock(){
 function setWorkspace(workspace:number){
  currentWorkspace=workspace;
  windows.forEach(w=>{w.node.hidden=w.workspace!==workspace;});
- const visible=windows.filter(w=>w.workspace===workspace&&!w.minimized);
+ const visible=windows.filter(w=>w.workspace===workspace&&!w.minimized).sort((a,b)=>Number(a.node.style.zIndex)-Number(b.node.style.zIndex));
  active=visible.at(-1)?.id||null;
  if(active)focus(active);else updateDock();
 }
