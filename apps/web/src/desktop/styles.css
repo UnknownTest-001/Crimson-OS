@@ -206,3 +206,10 @@
 @media(prefers-reduced-motion:reduce){
  .window,.lock-screen,.desktop-context-menu{animation:none!important;transition:none!important}
 }
+
+/* Comfortable hit areas for the shell controls. */
+.workspace-pill{width:40px;height:40px}
+.top-btn{width:44px;height:44px}
+.quick button{min-height:44px}
+.titlebar button{width:32px;height:32px}
+.unlock-button{min-height:44px}
