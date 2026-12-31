@@ -1,17 +1,21 @@
 import "./styles.css";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Bell, Folder, Globe, Maximize2, Minus, Monitor, Search, Settings2, SlidersHorizontal, TerminalSquare, Wifi, X } from "lucide-react";
+import { Bell, FileText, Folder, Globe, Maximize2, Minus, Monitor, Search, Settings2, SlidersHorizontal, TerminalSquare, Wifi, X } from "lucide-react";
 import { SquaresFour } from "@phosphor-icons/react";
 import { WorkspaceState } from "./workspace-state";
 import { showLockScreen } from "./lock-screen";
 import { animateWindowOpen, bindWindowInteractions } from "./window-manager";
 import { listCustomWallpapers, saveCustomWallpaper } from "./wallpaper-store";
+import { fileManagerMarkup, mountFileManager } from "../apps/files";
+import { textEditorMarkup, mountTextEditor } from "../apps/editor";
+import { terminalMarkup, mountTerminal } from "../apps/terminal";
 
-type AppId = "files" | "browser" | "terminal" | "settings" | "about";
+type AppId = "files" | "editor" | "browser" | "terminal" | "settings" | "about";
 type Win = { id: AppId; node: HTMLElement; minimized: boolean; workspace: number };
 const iconRenderers: Record<string,(size:number)=>string> = {
 folder:size=>renderToStaticMarkup(createElement(Folder,{size,strokeWidth:1.7,"aria-hidden":true})),
+"file-text":size=>renderToStaticMarkup(createElement(FileText,{size,strokeWidth:1.7,"aria-hidden":true})),
 globe:size=>renderToStaticMarkup(createElement(Globe,{size,strokeWidth:1.7,"aria-hidden":true})),
 terminal:size=>renderToStaticMarkup(createElement(TerminalSquare,{size,strokeWidth:1.7,"aria-hidden":true})),
 settings:size=>renderToStaticMarkup(createElement(Settings2,{size,strokeWidth:1.7,"aria-hidden":true})),
@@ -27,7 +31,7 @@ grid:size=>renderToStaticMarkup(createElement(SquaresFour,{size,weight:"regular"
 };
 function icon(name:string,size=18){return iconRenderers[name]?.(size)||iconRenderers.monitor(size);}
 function escapeHtml(value:string){return value.replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]||char));}
-const apps = [{id:"files",name:"Files",glyph:"folder",desc:"Your workspace"},{id:"browser",name:"Browser",glyph:"globe",desc:"Web browsing"},{id:"terminal",name:"Terminal",glyph:"terminal",desc:"System console"},{id:"settings",name:"Settings",glyph:"settings",desc:"Personalize Crimson"},{id:"about",name:"About",glyph:"monitor",desc:"System information"}] as const;
+const apps = [{id:"files",name:"Files",glyph:"folder",desc:"Browse your virtual filesystem"},{id:"editor",name:"Text Editor",glyph:"file-text",desc:"Write and edit local documents"},{id:"browser",name:"Browser",glyph:"globe",desc:"Web browsing · next milestone"},{id:"terminal",name:"Terminal",glyph:"terminal",desc:"Virtual shell and file commands"},{id:"settings",name:"Settings",glyph:"settings",desc:"Personalize Crimson"},{id:"about",name:"About",glyph:"monitor",desc:"System information"}] as const;
 const wallpapers: {id:string;name:string;type?:"image"|"video"}[] = [{id:"crimson-horizon",name:"Crimson Horizon"},{id:"obsidian-bloom",name:"Obsidian Bloom"},{id:"signal-drift",name:"Signal Drift"},{id:"glass-cathedral",name:"Glass Cathedral"},{id:"lunar-circuit",name:"Lunar Circuit"},{id:"velvet-dunes",name:"Velvet Dunes"}];
 const customWallpaperUrls = new Map<string,string>();
 const customWallpaperTypes = new Map<string,"image"|"video">();
@@ -64,8 +68,9 @@ let windows:Win[]=[],z=20,active:AppId|null=null,currentWorkspace=1;
 const workspaceState = new WorkspaceState(document.querySelectorAll<HTMLButtonElement>(".workspace-pill"), (id, workspace) => { currentWorkspace=workspace; active=id as AppId|null; updateDock(); });
 function content(id:AppId):string{
 if(id==="settings")return '<div class="heading"><small>PERSONALIZATION</small><h2>Make it yours.</h2><p>Your desktop, your atmosphere.</p></div><h3>Desktop wallpaper</h3><div class="wallpapers">'+wallpapers.map(w=>'<button class="wallpaper '+(prefs.wallpaper===w.id?"selected":"")+'" data-wallpaper="'+w.id+'">'+(w.type==="video"?'<video muted playsinline src="'+(customWallpaperUrls.get(w.id)||"")+'"></video>':'<img src="'+(customWallpaperUrls.get(w.id)||asset(w.id))+'">')+'<span>'+escapeHtml(w.name)+'</span></button>').join("")+'</div><button class="wallpaper-upload" data-action="upload-wallpaper">'+icon("monitor",15)+' Upload wallpaper <small>PNG · JPG · GIF · MP4 · WEBM</small></button><h3>Accent color</h3><div class="accents"><button data-accent="#d52b4b" style="background:#d52b4b"></button><button data-accent="#a855f7" style="background:#a855f7"></button><button data-accent="#3b82f6" style="background:#3b82f6"></button><button data-accent="#0d9488" style="background:#0d9488"></button></div><label class="brightness">Display brightness <input id="brightness" type="range" min="35" max="100" value="'+prefs.brightness+'"></label><small class="note">Preferences are saved locally in this browser.</small>';
-if(id==="files")return '<div class="heading"><small>WORKSPACE</small><h2>File Manager</h2><p>Your local workspace is ready.</p></div><div class="file-row">'+icon("folder")+' <b>Home</b><small>2 sample files</small></div><div class="file-row">'+icon("monitor")+' <b>Welcome.txt</b><small>Sample document</small></div><div class="file-row">'+icon("monitor")+' <b>Ideas.txt</b><small>Sample document</small></div><small class="note">Persistent file operations arrive in the applications milestone.</small>';
-if(id==="terminal")return '<div class="terminal"><div class="terminal-bar">● ● ● <span>crimson — preview console</span></div><p>CRIMSON OS · SAFE PREVIEW CONSOLE</p><p>Available commands: help, date, version, whoami, clear</p><label>user@crimson:~$ <input id="terminal-input" autocomplete="off"></label><div id="terminal-output"></div></div>';
+if(id==="files")return fileManagerMarkup();
+if(id==="editor")return textEditorMarkup();
+if(id==="terminal")return terminalMarkup();
 if(id==="browser")return '<div class="browser-next"><span>'+icon("globe",32)+'</span><small>CRIMSON BROWSER</small><h2>Browser is next.</h2><p>The browser will be a dedicated app with its own tabs, address bar, bookmarks and search. Proxy transport will only be enabled after it is implemented and tested.</p></div>';
 return '<div class="about"><div>C</div><small>SYSTEM INFORMATION</small><h2>Crimson OS</h2><p>A browser-based desktop environment built for a new kind of workspace.</p><small>WEBOS FOUNDATION · LOCAL STORAGE</small></div>';
 }
@@ -83,7 +88,14 @@ function setWorkspace(workspace:number){
  updateDock();
 }
 function focus(id:AppId){const w=windows.find(x=>x.id===id);if(!w)return;currentWorkspace=w.workspace;workspaceState.switchTo(currentWorkspace,windows);windows.forEach(x=>x.node.classList.remove("focused"));w.minimized=false;w.node.classList.remove("minimized");w.node.hidden=false;w.node.classList.add("focused");w.node.style.zIndex=String(++z);active=id;updateDock();}
-function openApp(id:AppId){if(id==="browser")toast("Browser is planned for a later milestone.");const old=windows.find(w=>w.id===id&&w.workspace===currentWorkspace);if(old){focus(id);return;}const a=apps.find(x=>x.id===id)!;const n=document.createElement("article");n.className="window focused";n.style.zIndex=String(++z);n.style.width=id==="settings"?"660px":"560px";n.style.height=id==="settings"?"570px":"430px";n.style.left=Math.max(12,(innerWidth-parseInt(n.style.width))/2)+"px";n.style.top=Math.max(70,(innerHeight-parseInt(n.style.height))/2-20)+"px";n.innerHTML='<header class="titlebar" data-drag><span>'+icon(a.glyph,16)+' '+a.name+'</span><div><button data-win="minimize" aria-label="Minimize">'+icon("minus",14)+'</button><button data-win="maximize" aria-label="Maximize">'+icon("maximize",13)+'</button><button data-win="close" class="close" aria-label="Close">'+icon("x",14)+'</button></div></header><div class="window-content">'+content(id)+'</div><div class="resize"></div>';n.dataset.workspace=String(currentWorkspace);layer.append(n);const record={id,node:n,minimized:false,workspace:currentWorkspace};windows.push(record);workspaceState.assign(record,currentWorkspace);active=id;bindWindow(n,id);animateWindowOpen(n);updateDock();}
+function openApp(id:AppId){if(id==="browser")toast("Browser is planned for a later milestone.");const old=windows.find(w=>w.id===id&&w.workspace===currentWorkspace);if(old){focus(id);return;}const a=apps.find(x=>x.id===id)!;const n=document.createElement("article");n.className="window focused";n.style.zIndex=String(++z);n.style.width=id==="settings"?"660px":"560px";n.style.height=id==="settings"?"570px":"430px";n.style.left=Math.max(12,(innerWidth-parseInt(n.style.width))/2)+"px";n.style.top=Math.max(70,(innerHeight-parseInt(n.style.height))/2-20)+"px";n.innerHTML='<header class="titlebar" data-drag><span>'+icon(a.glyph,16)+' '+a.name+'</span><div><button data-win="minimize" aria-label="Minimize">'+icon("minus",14)+'</button><button data-win="maximize" aria-label="Maximize">'+icon("maximize",13)+'</button><button data-win="close" class="close" aria-label="Close">'+icon("x",14)+'</button></div></header><div class="window-content">'+content(id)+'</div><div class="resize"></div>';n.dataset.workspace=String(currentWorkspace);layer.append(n);const record={id,node:n,minimized:false,workspace:currentWorkspace};windows.push(record);workspaceState.assign(record,currentWorkspace);active=id;bindWindow(n,id);mountBuiltInApp(n,id);animateWindowOpen(n);updateDock();}
+function mountBuiltInApp(node:HTMLElement,id:AppId){
+ const body=node.querySelector<HTMLElement>(".window-content");if(!body)return;
+ const openEditor=(path:string)=>{openApp("editor");window.dispatchEvent(new CustomEvent("crimson:open-file",{detail:{path}}));};
+ if(id==="files")mountFileManager(body,{onOpenEditor:openEditor,toast});
+ if(id==="editor")mountTextEditor(body,{toast});
+ if(id==="terminal")mountTerminal(body,{onOpenEditor:openEditor,onOpenFiles:()=>openApp("files"),toast});
+}
 function bindWindow(n:HTMLElement,id:AppId){
  bindWindowInteractions(n,{
   onFocus:()=>focus(id),

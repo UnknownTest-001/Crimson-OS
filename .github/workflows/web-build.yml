@@ -39,6 +39,9 @@ jobs:
       - name: Type-check
         run: pnpm --filter @crimson/web typecheck
 
+      - name: Unit tests
+        run: pnpm --filter @crimson/web test
+
       - name: Verify Cloudflare Pages build
         run: pnpm --filter @crimson/web build:cloudflare
 

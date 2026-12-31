@@ -190,3 +190,15 @@ The project's license will be established before public distribution.
 ---
 
 **Crimson OS — Beyond the desktop.**
+
+## Built-in apps and virtual filesystem
+
+The built-in Files, Text Editor and Terminal apps share a browser-local virtual filesystem. IndexedDB stores file and folder records plus uploaded binary blobs; localStorage is used as a text-only fallback when IndexedDB is unavailable. Data stays in the current browser profile and is not synchronized to a server.
+
+- **Files:** browse Home, Recent and Starred views; navigate Desktop, Documents, Pictures, Downloads and Projects; create folders and Markdown/text files; upload files; drag and drop uploads; double-click text files to edit; right-click items to star, rename, inspect saved versions or remove them.
+- **Text Editor:** work in multiple document tabs, see live word/character counts, save with Ctrl+S, download to the PC, find/replace and restore previous saved versions.
+- **Terminal:** run virtual filesystem commands including `ls`, `cd`, `pwd`, `cat`, `touch`, `mkdir`, `rm`, `mv`, `cp`, `tree`, `find`, `undo`, `neofetch`, `json`, `csv`, `ncdu`, `cal`, `say` and `timer`. Destructive `rm` operations require a second `rm --confirm` command. Ctrl+Z in the terminal also restores the most recent filesystem operation.
+
+The terminal is a browser sandbox, not a native operating-system shell. It does not run arbitrary executables, use sudo, start a native HTTP server, or provide a real magic-wormhole peer-to-peer relay. Commands that would require those native services are intentionally not simulated as if they worked.
+
+Run app tests with `pnpm --filter @crimson/web test`. Production checks remain `pnpm --filter @crimson/web build:cloudflare` and `pnpm --filter @crimson/web build`.
