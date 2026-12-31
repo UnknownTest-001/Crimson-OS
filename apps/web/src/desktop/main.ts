@@ -37,6 +37,7 @@ let prefs=readPrefs();
 const root=document.querySelector<HTMLDivElement>("#app");if(!root)throw new Error("Missing #app mount point.");
 root.innerHTML='<main class="desktop" id="desktop"><header class="topbar"><div class="brand-group"><button class="brand" data-action="launcher"><span class="brand-mark">C</span> CRIMSON <b>OS</b></button><span class="focused-app" id="focused-app">Desktop</span></div><nav class="workspace-switcher" aria-label="Workspaces"><button class="workspace-pill active" data-workspace="1" aria-label="Workspace 1" aria-pressed="true">1</button><button class="workspace-pill" data-workspace="2" aria-label="Workspace 2" aria-pressed="false">2</button><button class="workspace-pill" data-workspace="3" aria-label="Workspace 3" aria-pressed="false">3</button></nav><div class="top-right"><span class="online">● SYSTEM READY</span><button class="top-btn" data-action="notifications" aria-label="Notifications">'+icon("bell")+'</button><span class="clock"><b id="clock-time">--:--</b><small id="clock-date">---</small></span><button class="top-btn" data-action="controls" aria-label="Quick settings">'+icon("sliders")+'</button></div></header><section class="shortcuts">'+apps.slice(0,4).map(a=>'<button class="shortcut" data-open="'+a.id+'"><span>'+icon(a.glyph,23)+'</span>'+a.name+'</button>').join("")+'</section><section class="window-layer" id="windows"></section><section class="launcher hidden" id="launcher"><div class="launcher-head"><div><small>CRIMSON OS / APPLICATIONS</small><h2>Good to see you.</h2></div><button data-action="close-launcher">'+icon("x")+'</button></div><label class="search">'+icon("search")+'<input id="search-apps" placeholder="Search applications..."></label><div class="app-grid" id="app-grid"></div><footer>WEBOS FOUNDATION <span>LOCAL WORKSPACE</span></footer></section><section class="popover hidden" id="popover"></section><section class="notifications hidden" id="notifications"><h3>Notifications <button data-action="close-notifications">'+icon("x")+'</button></h3><div class="empty"><span>'+icon("bell",24)+'</span><b>All caught up</b><small>New system activity will appear here.</small></div></section><nav class="dock"><button class="dock-brand" data-action="launcher" data-tooltip="Applications" aria-label="Open applications">'+icon("grid",20)+'</button><i></i>'+apps.map(a=>'<button class="dock-app" data-open="'+a.id+'" data-tooltip="'+a.name+'" aria-label="'+a.name+'" title="'+a.name+'">'+icon(a.glyph,20)+'<b></b></button>').join("")+'</nav><input id="wallpaper-import" type="file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm" hidden><div class="toasts" id="toasts"></div></main>';
 const desktop=document.querySelector<HTMLElement>("#desktop")!,layer=document.querySelector<HTMLElement>("#windows")!;
+const wallpaperInput=document.querySelector<HTMLInputElement>("#wallpaper-import")!;
 const BASE_PATH = location.pathname.startsWith("/Crimson-OS/") ? "/Crimson-OS/" : "/";
 function asset(id:string){return BASE_PATH+"assets/wallpapers/"+id+".svg";}
 function applyPrefs(){
@@ -92,4 +93,78 @@ document.addEventListener("click",e=>{const t=(e.target as HTMLElement).closest<
 document.querySelector<HTMLInputElement>("#search-apps")!.addEventListener("input",e=>renderApps((e.target as HTMLInputElement).value));
 document.addEventListener("input",e=>{const t=e.target as HTMLInputElement;if(t.id==="brightness"||t.id==="panel-brightness"){prefs.brightness=Number(t.value);applyPrefs();const b=document.querySelector("#popover label b");if(b)b.textContent=prefs.brightness+"%";}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")hidePanels();if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();showLauncher();}if(e.key==="Enter"&&(e.target as HTMLElement).id==="terminal-input"){const input=e.target as HTMLInputElement;const out=document.querySelector<HTMLElement>("#terminal-output")!;const cmd=input.value.trim();input.value="";const result:Record<string,string>={help:"Available: help, date, version, whoami, clear",date:new Date().toString(),version:"Crimson OS WebOS foundation",whoami:"user@crimson"};if(cmd==="clear")out.innerHTML="";else{const line=document.createElement("p");line.textContent="$ "+cmd+"\\n"+(result[cmd]||"Command unavailable. Try help.");out.append(line);}}});
-renderApps();window.addEventListener("resize",()=>windows.forEach(w=>{w.node.style.left=Math.max(0,Math.min(innerWidth-w.node.offsetWidth,w.node.offsetLeft))+"px";w.node.style.top=Math.max(55,Math.min(innerHeight-90,w.node.offsetTop))+"px";}));
+renderApps();
+
+workspaceState.bindShortcuts(()=>windows);
+function lockDesktop(){showLockScreen({container:desktop,wallpaperUrl:customWallpaperUrls.get(prefs.wallpaper)||asset("glass-cathedral")});}
+async function refreshCustomWallpapers(){
+ try{
+  const saved=await listCustomWallpapers();
+  saved.forEach(item=>{
+   if(customWallpaperUrls.has(item.id))return;
+   customWallpaperUrls.set(item.id,URL.createObjectURL(item.blob));
+   customWallpaperTypes.set(item.id,item.type);
+   wallpapers.push({id:item.id,name:item.name,type:item.type});
+  });
+  if(saved.length)applyPrefs();
+ }catch{toast("Custom wallpaper storage is unavailable in this browser.");}
+}
+void refreshCustomWallpapers();
+wallpaperInput.addEventListener("change",async()=>{
+ const file=wallpaperInput.files?.[0];if(!file)return;
+ try{
+  const metadata=await saveCustomWallpaper(file);
+  const saved=(await listCustomWallpapers()).find(item=>item.id===metadata.id);
+  if(!saved)throw new Error("Wallpaper was saved but could not be loaded.");
+  customWallpaperUrls.set(saved.id,URL.createObjectURL(saved.blob));
+  customWallpaperTypes.set(saved.id,saved.type);
+  wallpapers.push({id:saved.id,name:saved.name,type:saved.type});
+  prefs.wallpaper=saved.id;applyPrefs();
+  const settingsWindow=windows.find(w=>w.id==="settings"&&w.workspace===currentWorkspace);
+  if(settingsWindow){const body=settingsWindow.node.querySelector<HTMLElement>(".window-content");if(body)body.innerHTML=content("settings");}
+  toast("Wallpaper added and applied.");
+ }catch(error){toast(error instanceof Error?error.message:"Could not upload wallpaper.");}
+ wallpaperInput.value="";
+});
+function showContextMenu(x:number,y:number,target:HTMLElement){
+ document.querySelector(".desktop-context-menu")?.remove();
+ const appButton=target.closest<HTMLElement>("[data-open]");
+ const win=target.closest<HTMLElement>(".window");
+ const appId=appButton?.dataset.open as AppId|undefined;
+ const items=win?[
+  ["context-minimize","Minimize window"],["context-close","Close window"],["context-personalize","Personalize desktop"]
+ ]:appId?[
+  ["context-open","Open "+(apps.find(a=>a.id===appId)?.name||"app")],["context-personalize","Personalize desktop"]
+ ]:[
+  ["context-launcher","Applications"],["context-personalize","Personalize desktop"],["context-next-workspace","Next workspace"],["context-lock","Lock Crimson OS"],["context-refresh","Refresh desktop"]
+ ];
+ const menu=document.createElement("div");menu.className="desktop-context-menu";
+ menu.innerHTML=items.map(([action,label])=>'<button data-context-action="'+action+'">'+label+'</button>').join("");
+ desktop.append(menu);
+ const bounds=desktop.getBoundingClientRect();
+ menu.style.left=Math.max(8,Math.min(x-bounds.left,bounds.width-menu.offsetWidth-8))+"px";
+ menu.style.top=Math.max(8,Math.min(y-bounds.top,bounds.height-menu.offsetHeight-8))+"px";
+ menu.addEventListener("click",event=>{
+  const action=(event.target as HTMLElement).closest<HTMLButtonElement>("[data-context-action]")?.dataset.contextAction;
+  if(!action)return;menu.remove();
+  if(action==="context-open"&&appId)openApp(appId);
+  if(action==="context-personalize")openApp("settings");
+  if(action==="context-launcher")showLauncher();
+  if(action==="context-next-workspace")setWorkspace(currentWorkspace%3+1);
+  if(action==="context-lock")lockDesktop();
+  if(action==="context-refresh"){applyPrefs();toast("Desktop refreshed.");}
+  if(action==="context-minimize"&&win)win.querySelector<HTMLButtonElement>('[data-win="minimize"]')?.click();
+  if(action==="context-close"&&win)win.querySelector<HTMLButtonElement>('[data-win="close"]')?.click();
+ });
+}
+desktop.addEventListener("contextmenu",event=>{
+ const target=event.target as HTMLElement;
+ if(target.closest("input,textarea,select"))return;
+ event.preventDefault();showContextMenu(event.clientX,event.clientY,target);
+});
+document.addEventListener("pointerdown",event=>{
+ if(!(event.target as HTMLElement).closest(".desktop-context-menu"))document.querySelector(".desktop-context-menu")?.remove();
+});
+lockDesktop();
+
+window.addEventListener("resize",()=>windows.forEach(w=>{w.node.style.left=Math.max(0,Math.min(innerWidth-w.node.offsetWidth,w.node.offsetLeft))+"px";w.node.style.top=Math.max(55,Math.min(innerHeight-90,w.node.offsetTop))+"px";}));
