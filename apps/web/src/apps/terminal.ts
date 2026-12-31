@@ -143,7 +143,7 @@ export function mountTerminal(root: HTMLElement, options: TerminalOptions): () =
     push("user@crimson:" + session.cwd + "$ " + raw);
     try {
       if (command === "help") {
-        push("FILES: ls [path], cd [path], pwd, cat <file>, touch <file>, mkdir <dir>, rm --confirm <path>, mv <path> <folder>, cp <path> <folder>, tree [path>, find <term>, stat <path>");
+        push("FILES: ls [path], cd [path], pwd, cat <file>, touch <file>, mkdir <dir>, rm --confirm <path>, mv <path> <folder>, cp <path> <folder>, tree [path], find <term>, stat <path>");
         push("WORKSPACE: open <file>, yazi (open Files), undo, star <path>, unstar <path>, history");
         push("DATA: json <file>, fx <file>, csv <file>, lnav <file>, ncdu");
         push("UTILITIES: date, cal, say <message>, timer <seconds>, neofetch, clear");
@@ -181,16 +181,20 @@ export function mountTerminal(root: HTMLElement, options: TerminalOptions): () =
         if (!entry || entry.kind !== "file") throw new Error("File not found: " + path);
         push(await fs.readText(path));
       } else if (command === "touch") {
-        const path = listPath(args[0] ?? "");
+        if (!args[0]) throw new Error("Usage: touch <file>");
+        const path = listPath(args[0]);
         if (await fs.get(path)) throw new Error("Already exists: " + path);
         await fs.createTextFile(parentPath(path), path.split("/").pop() ?? "Untitled.txt");
         push("Created " + path);
       } else if (command === "mkdir") {
-        const path = listPath(args[0] ?? "");
+        if (!args[0]) throw new Error("Usage: mkdir <directory>");
+        const path = listPath(args[0]);
         await fs.createFolder(parentPath(path), path.split("/").pop() ?? "New Folder");
         push("Created directory " + path);
       } else if (command === "rm") {
-        const path = listPath(args[args[0] === "--confirm" ? 1 : 0] ?? "");
+        const target = args[0] === "--confirm" ? args[1] : args[0];
+        if (!target) throw new Error("Usage: rm <path> (then rm --confirm <path>)");
+        const path = listPath(target);
         const entry = await fs.get(path);
         if (!entry) throw new Error("File not found: " + path);
         if (args[0] !== "--confirm") push("PREVIEW: remove " + path + (entry.kind === "folder" ? " and its contents" : "") + ". Re-run: rm --confirm " + path);

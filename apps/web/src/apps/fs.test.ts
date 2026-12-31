@@ -37,7 +37,7 @@ describe("terminal command parsing", () => {
 
 describe("terminal data helpers", () => {
   it("parses quoted CSV cells and newlines", () => {
-    expect(parseCsvRows('name,note\\nAda,"hello, world"\\nLin,"two ""quotes"""')).toEqual([
+    expect(parseCsvRows('name,note\nAda,"hello, world"\nLin,"two ""quotes"""')).toEqual([
       ["name", "note"], ["Ada", "hello, world"], ["Lin", 'two "quotes"']
     ]);
   });
