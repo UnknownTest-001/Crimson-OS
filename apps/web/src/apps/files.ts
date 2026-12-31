@@ -1,7 +1,7 @@
 import { baseName, getFileSystem, parentPath, type VirtualEntry } from "./fs";
 import { renderIcon } from "./icons";
 
-export type FilesOptions = { onOpenEditor: (path: string) => void; toast: (message: string) => void };
+export type FilesOptions = { onOpenEditor: (path: string) => void; onOpenImage: (path: string) => void; onOpenMedia: (path: string) => void; toast: (message: string) => void };
 type View = "home" | "recent" | "starred";
 let currentPath = "/Documents";
 let currentView: View = "home";
@@ -13,8 +13,11 @@ function escape(value: string): string {
 }
 function formatSize(size: number): string {
   if (size < 1024) return size + " B";
-  if (size < 1024 * 1024) return (size / 1024).toFixed(1) + " KB";
-  return (size / (1024 * 1024)).toFixed(1) + " MB";
+  const units = ["KB", "MB", "GB"];
+  let value = size / 1024;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit++; }
+  return value.toFixed(value >= 100 ? 0 : 1) + " " + units[unit];
 }
 function fileGlyph(entry: VirtualEntry): string {
   if (entry.kind === "folder") return renderIcon("folder", 22);
@@ -25,8 +28,12 @@ function fileGlyph(entry: VirtualEntry): string {
   if (/json/.test(entry.mimeType) || /\.json$/i.test(entry.name)) return renderIcon("file-json", 22);
   return renderIcon("file-text", 22);
 }
-function pathLabel(path: string): string {
-  return path === "/" ? "Home" : path.split("/").filter(Boolean).join("  /  ");
+function breadcrumbMarkup(path: string): string {
+  const parts = path.split("/").filter(Boolean);
+  let current = "";
+  const crumbs = ["<button class='fs-crumb' data-fs-breadcrumb='/'>Home</button>"];
+  for (const part of parts) { current += "/" + part; crumbs.push("<span class='fs-crumb-separator'>/</span><button class='fs-crumb' data-fs-breadcrumb='" + escape(current) + "'>" + escape(part) + "</button>"); }
+  return crumbs.join("");
 }
 function shell(): string {
   return '<div class="fs-app"><aside class="fs-sidebar"><div class="fs-side-label">PLACES</div>' +
@@ -37,7 +44,7 @@ function shell(): string {
     ["/Desktop", "/Documents", "/Pictures", "/Downloads", "/Projects"].map(path => '<button data-fs-path="' + path + '" class="fs-side-link">' + renderIcon(path === "/Pictures" ? "image" : "folder", 16) + ' ' + baseName(path) + '</button>').join("") +
     '<div class="fs-storage"><span>LOCAL STORAGE</span><b>Private to this browser</b></div></aside>' +
     '<section class="fs-main"><div class="fs-tabs"><button data-fs-view="home" class="active">Home</button><button data-fs-view="recent">Recent</button><button data-fs-view="starred">Starred</button><span class="fs-tab-spacer"></span><span class="fs-local-badge">' + renderIcon("shield-check", 13) + ' LOCAL</span></div>' +
-    '<div class="fs-toolbar"><button data-fs-action="up" title="Go up">' + renderIcon("arrow-up", 16) + '</button><div class="fs-breadcrumb">' + escape(pathLabel(currentPath)) + '</div><label class="fs-search">' + renderIcon("search", 15) + '<input data-fs-search placeholder="Search this folder"></label><button data-fs-action="new-folder">' + renderIcon("folder-plus", 16) + ' New folder</button><button data-fs-action="new-file">' + renderIcon("file-plus", 16) + ' New file</button><button class="fs-primary" data-fs-action="upload">' + renderIcon("upload", 16) + ' Upload</button><input data-fs-upload type="file" multiple hidden></div>' +
+    '<div class="fs-toolbar"><button data-fs-action="back" title="Go back">' + renderIcon("arrow-left", 16) + '</button><div class="fs-breadcrumb">' + breadcrumbMarkup(currentPath) + '</div><label class="fs-search">' + renderIcon("search", 15) + '<input data-fs-search placeholder="Search this folder"></label><button data-fs-action="new-folder">' + renderIcon("folder-plus", 16) + ' New folder</button><button data-fs-action="new-file">' + renderIcon("file-plus", 16) + ' New file</button><button class="fs-primary" data-fs-action="upload">' + renderIcon("upload", 16) + ' Upload</button><input data-fs-upload type="file" multiple hidden></div>' +
     '<div class="fs-content"><div class="fs-list-head"><span>Name</span><span>Type</span><span>Size</span><span>Modified</span></div><div class="fs-list" data-fs-list></div><div class="fs-empty hidden" data-fs-empty><span>' + renderIcon("folder-open", 30) + '</span><b>This folder is empty</b><small>Upload something or create a new file.</small></div></div>' +
     '<footer class="fs-footer"><span data-fs-count>0 items</span><span>IndexedDB · local workspace</span></footer></section>' +
     '<div class="fs-context hidden" data-fs-context></div></div>';
@@ -70,7 +77,7 @@ export function mountFileManager(root: HTMLElement, options: FilesOptions): () =
     }).join("");
     emptyNode?.classList.toggle("hidden", shown.length > 0);
     if (countNode) countNode.textContent = shown.length + (shown.length === 1 ? " item" : " items");
-    if (breadcrumb) breadcrumb.textContent = currentView === "home" ? pathLabel(currentPath) : currentView === "recent" ? "Recent files" : "Starred";
+    if (breadcrumb) breadcrumb.innerHTML = currentView === "home" ? breadcrumbMarkup(currentPath) : currentView === "recent" ? "Recent files" : "Starred";
     root.querySelectorAll("[data-fs-view]").forEach(node => node.classList.toggle("active", (node as HTMLElement).dataset.fsView === currentView));
     root.querySelectorAll("[data-fs-path]").forEach(node => node.classList.toggle("active", (node as HTMLElement).dataset.fsPath === currentPath && currentView === "home"));
   };
@@ -79,6 +86,8 @@ export function mountFileManager(root: HTMLElement, options: FilesOptions): () =
     if (!entry) return;
     if (entry.kind === "folder") { currentPath = entry.path; currentView = "home"; selectedPath = null; await render(); }
     else if (entry.mimeType.startsWith("text/") || /\.(txt|md|mdx|json|csv|log|html|css|js|ts|tsx|jsx|xml|ya?ml|toml|ini|py|rs|c|cpp)$/i.test(entry.name)) options.onOpenEditor(entry.path);
+    else if (entry.mimeType.startsWith("image/") || /\.(png|jpe?g|gif|webp|bmp|svg|avif)$/i.test(entry.name)) options.onOpenImage(entry.path);
+    else if (entry.mimeType.startsWith("audio/") || entry.mimeType.startsWith("video/") || /\.(mp3|wav|ogg|m4a|flac|mp4|webm|mov|m4v)$/i.test(entry.name)) options.onOpenMedia(entry.path);
     else {
       const blob = await fs.readBlob(entry.path);
       const url = URL.createObjectURL(blob);
@@ -94,7 +103,7 @@ export function mountFileManager(root: HTMLElement, options: FilesOptions): () =
   };
   const action = async (name: string) => {
     try {
-      if (name === "up") { currentPath = parentPath(currentPath); currentView = "home"; await render(); }
+      if (name === "back" || name === "up") { currentPath = parentPath(currentPath); currentView = "home"; selectedPath = null; await render(); }
       if (name === "new-folder") {
         const folderName = askName("New folder name", "New Folder");
         if (folderName) { await fs.createFolder(currentPath, folderName); currentView = "home"; await render(); options.toast("Folder created."); }
@@ -107,10 +116,11 @@ export function mountFileManager(root: HTMLElement, options: FilesOptions): () =
     } catch (error) { options.toast(error instanceof Error ? error.message : "File operation failed."); }
   };
   const click = (event: Event) => {
-    const target = (event.target as HTMLElement).closest<HTMLElement>("[data-fs-view],[data-fs-path],[data-fs-action],[data-fs-entry]");
+    const target = (event.target as HTMLElement).closest<HTMLElement>("[data-fs-view],[data-fs-path],[data-fs-action],[data-fs-entry],[data-fs-breadcrumb]");
     if (!target) return;
     if (target.dataset.fsView) { currentView = target.dataset.fsView as View; void render(); }
     else if (target.dataset.fsPath) { currentPath = target.dataset.fsPath; currentView = "home"; selectedPath = null; void render(); }
+    else if (target.dataset.fsBreadcrumb) { currentPath = target.dataset.fsBreadcrumb; currentView = "home"; selectedPath = null; void render(); }
     else if (target.dataset.fsAction) void action(target.dataset.fsAction);
     else if (target.dataset.fsEntry) { selectedPath = target.dataset.fsEntry; void render(); }
   };
@@ -120,16 +130,20 @@ export function mountFileManager(root: HTMLElement, options: FilesOptions): () =
   };
   const contextMenu = (event: MouseEvent) => {
     const target = (event.target as HTMLElement).closest<HTMLElement>("[data-fs-entry]");
-    if (!target || !context) return;
+    if (!context) return;
+    if (!target) { context.classList.add("hidden"); return; }
     event.preventDefault();
     selectedPath = target.dataset.fsEntry ?? null;
-    void render().then(() => {
-      const path = selectedPath;
-      if (!path) return;
-      context.innerHTML = '<button data-fs-context-action="open">Open</button><button data-fs-context-action="star">Toggle star</button><button data-fs-context-action="history">Version history</button><button data-fs-context-action="rename">Rename</button><button data-fs-context-action="delete">Move to undo buffer</button>';
-      context.classList.remove("hidden");
-      context.style.left = Math.min(event.offsetX, root.clientWidth - 190) + "px";
-      context.style.top = Math.min(event.offsetY, root.clientHeight - 170) + "px";
+    root.querySelectorAll("[data-fs-entry]").forEach(row => row.classList.toggle("selected", row === target));
+    context.innerHTML = '<button data-fs-context-action="open">Open</button><button data-fs-context-action="rename">Rename</button><button data-fs-context-action="star">Star / Unstar</button><button data-fs-context-action="download">Download</button><button class="fs-context-danger" data-fs-context-action="delete">Delete</button>';
+    context.classList.remove("hidden");
+    const surface = root.querySelector<HTMLElement>(".fs-app") ?? root;
+    const bounds = surface.getBoundingClientRect();
+    requestAnimationFrame(() => {
+      const width = context!.offsetWidth || 190;
+      const height = context!.offsetHeight || 210;
+      context!.style.left = Math.max(6, Math.min(event.clientX - bounds.left, bounds.width - width - 6)) + "px";
+      context!.style.top = Math.max(6, Math.min(event.clientY - bounds.top, bounds.height - height - 6)) + "px";
     });
   };
   const contextClick = async (event: Event) => {
@@ -139,6 +153,7 @@ export function mountFileManager(root: HTMLElement, options: FilesOptions): () =
     context?.classList.add("hidden");
     try {
       if (button.dataset.fsContextAction === "open") await openEntry(path);
+      if (button.dataset.fsContextAction === "download") { const entry = await fs.get(path); if (entry?.kind === "file") { const blob = await fs.readBlob(path); const url = URL.createObjectURL(blob); const anchor = document.createElement("a"); anchor.href = url; anchor.download = entry.name; anchor.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); } }
       if (button.dataset.fsContextAction === "star") { const state = await fs.toggleStar(path); options.toast(state ? "Added to Starred." : "Removed from Starred."); }
       if (button.dataset.fsContextAction === "rename") { const name = askName("Rename item", baseName(path)); if (name) await fs.rename(path, name); }
       if (button.dataset.fsContextAction === "delete") { await fs.remove(path); options.toast("Removed. Use Terminal: undo to restore."); selectedPath = null; }
@@ -171,6 +186,8 @@ export function mountFileManager(root: HTMLElement, options: FilesOptions): () =
   root.addEventListener("dblclick", doubleClick);
   root.addEventListener("contextmenu", contextMenu);
   root.addEventListener("click", contextClick);
+  const hideContext = (event: PointerEvent) => { if (!(event.target as HTMLElement).closest("[data-fs-context]")) context?.classList.add("hidden"); };
+  root.addEventListener("pointerdown", hideContext);
   root.querySelector<HTMLInputElement>("[data-fs-search]")?.addEventListener("input", search);
   root.querySelector<HTMLInputElement>("[data-fs-upload]")?.addEventListener("change", upload);
   const dragOver = (event: DragEvent) => { event.preventDefault(); root.classList.add("drag-over"); };
@@ -192,6 +209,7 @@ export function mountFileManager(root: HTMLElement, options: FilesOptions): () =
     root.removeEventListener("dblclick", doubleClick);
     root.removeEventListener("contextmenu", contextMenu);
     root.removeEventListener("click", contextClick);
+    root.removeEventListener("pointerdown", hideContext);
     root.removeEventListener("dragover", dragOver);
     root.removeEventListener("dragleave", dragLeave);
     root.removeEventListener("drop", drop);

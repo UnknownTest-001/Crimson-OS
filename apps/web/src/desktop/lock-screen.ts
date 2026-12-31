@@ -12,9 +12,7 @@ export function showLockScreen({ container, wallpaperUrl, onUnlock }: LockScreen
   overlay.setAttribute("role", "dialog");
   overlay.setAttribute("aria-modal", "true");
   overlay.setAttribute("aria-label", "Crimson OS locked");
-  if (wallpaperUrl) {
-    overlay.style.backgroundImage = `linear-gradient(180deg,rgba(5,4,7,.25),rgba(5,4,7,.7)),url("${wallpaperUrl}")`;
-  }
+  if (wallpaperUrl) overlay.style.setProperty("--lock-wallpaper", `url("${wallpaperUrl}")`);
 
   overlay.innerHTML = `
     <div class="lock-topline"><span class="lock-brand-mark">C</span> CRIMSON OS <span>WEBOS 3.0</span></div>
