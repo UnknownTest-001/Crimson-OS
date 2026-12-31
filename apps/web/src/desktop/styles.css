@@ -98,3 +98,10 @@
   .dock-app,.dock-brand{width:36px;height:36px}
   .top-btn{width:34px;height:34px}
 }
+
+/* Apply the extracted type scale to the desktop's key chrome. */
+.brand{font-size:var(--type-label);font-weight:var(--weight-bold)}
+.focused-app{font:var(--weight-medium) var(--type-label)/var(--line-body) var(--font-mono)}
+.shortcut{font-size:var(--type-label)}
+.window-content{font-family:var(--font-ui);font-size:var(--type-body);line-height:var(--line-body)}
+.dock-app::after{font:var(--weight-medium) var(--type-label)/1.2 var(--font-ui)}
