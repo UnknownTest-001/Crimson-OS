@@ -77,3 +77,8 @@
  .dock-app,.dock-brand{width:36px;height:36px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+:root{font-size:14px}
+.workspace-pill{width:34px;height:34px}
+.dock-app,.dock-brand{width:44px;height:44px}
+.top-btn{width:36px;height:36px}
