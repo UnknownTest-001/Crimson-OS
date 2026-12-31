@@ -1,4 +1,4 @@
-import { baseName, getFileSystem, parentPath } from "./fs";
+import { baseName, getFileSystem } from "./fs";
 import { renderIcon } from "./icons";
 
 type DocumentTab = { path: string; name: string; content: string; savedContent: string };
@@ -89,7 +89,7 @@ export function mountTextEditor(root: HTMLElement, options: EditorOptions): () =
     if (target.dataset.editorClose) {
       const path = target.dataset.editorClose;
       const tab = tabs.find(item => item.path === path);
-      if (tab?.content !== tab?.savedContent && !window.confirm("Discard unsaved changes to " + tab.name + "?")) return;
+      if (tab && tab.content !== tab.savedContent && !window.confirm("Discard unsaved changes to " + tab.name + "?")) return;
       tabs = tabs.filter(item => item.path !== path);
       if (activePath === path) activePath = tabs[tabs.length - 1]?.path ?? "";
       if (!tabs.length) newTab(); else refresh();
