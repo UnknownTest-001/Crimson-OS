@@ -3,6 +3,10 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Bell, Folder, Globe, Maximize2, Minus, Monitor, Search, Settings2, SlidersHorizontal, TerminalSquare, Wifi, X } from "lucide-react";
 import { SquaresFour } from "@phosphor-icons/react";
+import { WorkspaceState } from "./workspace-state";
+import { showLockScreen } from "./lock-screen";
+import { animateWindowOpen, bindWindowInteractions } from "./window-manager";
+import { listCustomWallpapers, saveCustomWallpaper } from "./wallpaper-store";
 
 type AppId = "files" | "browser" | "terminal" | "settings" | "about";
 type Win = { id: AppId; node: HTMLElement; minimized: boolean; workspace: number };
@@ -23,7 +27,9 @@ grid:size=>renderToStaticMarkup(createElement(SquaresFour,{size,weight:"regular"
 };
 function icon(name:string,size=18){return iconRenderers[name]?.(size)||iconRenderers.monitor(size);}
 const apps = [{id:"files",name:"Files",glyph:"folder",desc:"Your workspace"},{id:"browser",name:"Browser",glyph:"globe",desc:"Web browsing"},{id:"terminal",name:"Terminal",glyph:"terminal",desc:"System console"},{id:"settings",name:"Settings",glyph:"settings",desc:"Personalize Crimson"},{id:"about",name:"About",glyph:"monitor",desc:"System information"}] as const;
-const wallpapers = [{id:"crimson-horizon",name:"Crimson Horizon"},{id:"obsidian-bloom",name:"Obsidian Bloom"},{id:"signal-drift",name:"Signal Drift"},{id:"glass-cathedral",name:"Glass Cathedral"},{id:"lunar-circuit",name:"Lunar Circuit"},{id:"velvet-dunes",name:"Velvet Dunes"}];
+const wallpapers: {id:string;name:string;type?:"image"|"video"}[] = [{id:"crimson-horizon",name:"Crimson Horizon"},{id:"obsidian-bloom",name:"Obsidian Bloom"},{id:"signal-drift",name:"Signal Drift"},{id:"glass-cathedral",name:"Glass Cathedral"},{id:"lunar-circuit",name:"Lunar Circuit"},{id:"velvet-dunes",name:"Velvet Dunes"}];
+const customWallpaperUrls = new Map<string,string>();
+const customWallpaperTypes = new Map<string,"image"|"video">();
 type Prefs={wallpaper:string;accent:string;brightness:number};
 const defaults:Prefs={wallpaper:"obsidian-bloom",accent:"#d52b4b",brightness:82};
 function readPrefs():Prefs{try{const p=JSON.parse(localStorage.getItem("crimson-os-foundation-v1")||"{}");return {...defaults,...p};}catch{return {...defaults};}}
@@ -33,7 +39,23 @@ root.innerHTML='<main class="desktop" id="desktop"><header class="topbar"><div c
 const desktop=document.querySelector<HTMLElement>("#desktop")!,layer=document.querySelector<HTMLElement>("#windows")!;
 const BASE_PATH = location.pathname.startsWith("/Crimson-OS/") ? "/Crimson-OS/" : "/";
 function asset(id:string){return BASE_PATH+"assets/wallpapers/"+id+".svg";}
-function applyPrefs(){desktop.dataset.wallpaper=prefs.wallpaper;desktop.style.setProperty("--accent",prefs.accent);desktop.style.setProperty("--brightness",String(prefs.brightness/100));desktop.style.setProperty("--wallpaper",prefs.wallpaper==="obsidian-bloom"?"none":"url('"+asset(prefs.wallpaper)+"')");localStorage.setItem("crimson-os-foundation-v1",JSON.stringify(prefs));}
+function applyPrefs(){
+ desktop.dataset.wallpaper=prefs.wallpaper;
+ desktop.style.setProperty("--accent",prefs.accent);
+ desktop.style.setProperty("--brightness",String(prefs.brightness/100));
+ desktop.querySelector(".custom-wallpaper-video")?.remove();
+ const customUrl=customWallpaperUrls.get(prefs.wallpaper);
+ if(customUrl && customWallpaperTypes.get(prefs.wallpaper)==="video"){
+  desktop.style.setProperty("--wallpaper","none");
+  const video=document.createElement("video");
+  video.className="custom-wallpaper-video";video.src=customUrl;video.autoplay=true;video.loop=true;video.muted=true;video.playsInline=true;
+  desktop.prepend(video);void video.play().catch(()=>undefined);
+ }else{
+  const url=customUrl || (prefs.wallpaper==="obsidian-bloom"?"":asset(prefs.wallpaper));
+  desktop.style.setProperty("--wallpaper",url ? "url('" + url + "')" : "none");
+ }
+ localStorage.setItem("crimson-os-foundation-v1",JSON.stringify(prefs));
+}
 applyPrefs();
 function toast(s:string){const n=document.createElement("div");n.className="toast";n.textContent=s;document.querySelector("#toasts")!.append(n);setTimeout(()=>n.remove(),2200);}
 let windows:Win[]=[],z=20,active:AppId|null=null,currentWorkspace=1;
