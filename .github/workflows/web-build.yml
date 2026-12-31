@@ -37,7 +37,10 @@ jobs:
       - name: Type-check
         run: pnpm --filter @crimson/web typecheck
 
-      - name: Build WebOS
+      - name: Verify Cloudflare Pages build
+        run: pnpm --filter @crimson/web build:cloudflare
+
+      - name: Build WebOS for GitHub Pages
         run: pnpm --filter @crimson/web build
 
       - name: Configure GitHub Pages
