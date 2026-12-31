@@ -10,7 +10,7 @@ const MIN_HEIGHT = 250;
 
 function layerBounds(node: HTMLElement) {
   const rect = node.parentElement?.getBoundingClientRect();
-  return { width: rect?.width ?? innerWidth, height: rect?.height ?? innerHeight, left: rect?.left ?? 0 };
+  return { width: rect?.width ?? innerWidth, height: rect?.height ?? innerHeight, left: rect?.left ?? 0, top: rect?.top ?? 0 };
 }
 
 function bindResize(handle: HTMLElement, node: HTMLElement, direction: string): void {
