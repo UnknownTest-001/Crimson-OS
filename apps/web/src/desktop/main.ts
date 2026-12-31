@@ -26,6 +26,7 @@ wifi:size=>renderToStaticMarkup(createElement(Wifi,{size,strokeWidth:1.7,"aria-h
 grid:size=>renderToStaticMarkup(createElement(SquaresFour,{size,weight:"regular","aria-hidden":true}))
 };
 function icon(name:string,size=18){return iconRenderers[name]?.(size)||iconRenderers.monitor(size);}
+function escapeHtml(value:string){return value.replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]||char));}
 const apps = [{id:"files",name:"Files",glyph:"folder",desc:"Your workspace"},{id:"browser",name:"Browser",glyph:"globe",desc:"Web browsing"},{id:"terminal",name:"Terminal",glyph:"terminal",desc:"System console"},{id:"settings",name:"Settings",glyph:"settings",desc:"Personalize Crimson"},{id:"about",name:"About",glyph:"monitor",desc:"System information"}] as const;
 const wallpapers: {id:string;name:string;type?:"image"|"video"}[] = [{id:"crimson-horizon",name:"Crimson Horizon"},{id:"obsidian-bloom",name:"Obsidian Bloom"},{id:"signal-drift",name:"Signal Drift"},{id:"glass-cathedral",name:"Glass Cathedral"},{id:"lunar-circuit",name:"Lunar Circuit"},{id:"velvet-dunes",name:"Velvet Dunes"}];
 const customWallpaperUrls = new Map<string,string>();
@@ -83,7 +84,7 @@ function setWorkspace(workspace:number){
  updateDock();
 }
 function focus(id:AppId){const w=windows.find(x=>x.id===id);if(!w)return;currentWorkspace=w.workspace;workspaceState.switchTo(currentWorkspace,windows);windows.forEach(x=>x.node.classList.remove("focused"));w.minimized=false;w.node.classList.remove("minimized");w.node.hidden=false;w.node.classList.add("focused");w.node.style.zIndex=String(++z);active=id;updateDock();}
-function openApp(id:AppId){if(id==="browser")toast("Browser is planned for a later milestone.");const old=windows.find(w=>w.id===id);if(old){focus(id);return;}const a=apps.find(x=>x.id===id)!;const n=document.createElement("article");n.className="window focused";n.style.zIndex=String(++z);n.style.width=id==="settings"?"660px":"560px";n.style.height=id==="settings"?"570px":"430px";n.style.left=Math.max(12,(innerWidth-parseInt(n.style.width))/2)+"px";n.style.top=Math.max(70,(innerHeight-parseInt(n.style.height))/2-20)+"px";n.innerHTML='<header class="titlebar" data-drag><span>'+icon(a.glyph,16)+' '+a.name+'</span><div><button data-win="minimize" aria-label="Minimize">'+icon("minus",14)+'</button><button data-win="maximize" aria-label="Maximize">'+icon("maximize",13)+'</button><button data-win="close" class="close" aria-label="Close">'+icon("x",14)+'</button></div></header><div class="window-content">'+content(id)+'</div><div class="resize"></div>';n.dataset.workspace=String(currentWorkspace);layer.append(n);const record={id,node:n,minimized:false,workspace:currentWorkspace};windows.push(record);workspaceState.assign(record,currentWorkspace);active=id;bindWindow(n,id);animateWindowOpen(n);updateDock();}
+function openApp(id:AppId){if(id==="browser")toast("Browser is planned for a later milestone.");const old=windows.find(w=>w.id===id&&w.workspace===currentWorkspace);if(old){focus(id);return;}const a=apps.find(x=>x.id===id)!;const n=document.createElement("article");n.className="window focused";n.style.zIndex=String(++z);n.style.width=id==="settings"?"660px":"560px";n.style.height=id==="settings"?"570px":"430px";n.style.left=Math.max(12,(innerWidth-parseInt(n.style.width))/2)+"px";n.style.top=Math.max(70,(innerHeight-parseInt(n.style.height))/2-20)+"px";n.innerHTML='<header class="titlebar" data-drag><span>'+icon(a.glyph,16)+' '+a.name+'</span><div><button data-win="minimize" aria-label="Minimize">'+icon("minus",14)+'</button><button data-win="maximize" aria-label="Maximize">'+icon("maximize",13)+'</button><button data-win="close" class="close" aria-label="Close">'+icon("x",14)+'</button></div></header><div class="window-content">'+content(id)+'</div><div class="resize"></div>';n.dataset.workspace=String(currentWorkspace);layer.append(n);const record={id,node:n,minimized:false,workspace:currentWorkspace};windows.push(record);workspaceState.assign(record,currentWorkspace);active=id;bindWindow(n,id);animateWindowOpen(n);updateDock();}
 function bindWindow(n:HTMLElement,id:AppId){
  bindWindowInteractions(n,{
   onFocus:()=>focus(id),
@@ -104,7 +105,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")hidePanels();if((e.c
 renderApps();
 
 workspaceState.bindShortcuts(()=>windows);
-function lockDesktop(){showLockScreen({container:desktop,wallpaperUrl:customWallpaperUrls.get(prefs.wallpaper)||asset("glass-cathedral")});}
+function lockDesktop(){showLockScreen({container:desktop,wallpaperUrl:customWallpaperTypes.get(prefs.wallpaper)==="image"?(customWallpaperUrls.get(prefs.wallpaper)||asset("glass-cathedral")):asset("glass-cathedral")});}
 async function refreshCustomWallpapers(){
  try{
   const saved=await listCustomWallpapers();
