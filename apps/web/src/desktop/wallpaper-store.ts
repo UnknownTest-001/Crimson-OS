@@ -36,8 +36,7 @@ export async function saveCustomWallpaper(file: File): Promise<WallpaperRecord> 
     tx.onerror = () => reject(tx.error ?? new Error("Could not save wallpaper."));
   });
   db.close();
-  const { blob: _blob, ...metadata } = record;
-  return metadata;
+  return { id: record.id, name: record.name, type: record.type, mime: record.mime, createdAt: record.createdAt };
 }
 
 export async function listCustomWallpapers(): Promise<CustomWallpaper[]> {
