@@ -10,7 +10,7 @@ export class WorkspaceState {
 
   constructor(
     private readonly pills: NodeListOf<HTMLButtonElement>,
-    private readonly onActiveWindow: (id: string | null) => void
+    private readonly onActiveWindow: (id: string | null, workspace: number) => void
   ) {}
 
   get current(): number {
@@ -34,7 +34,7 @@ export class WorkspaceState {
       pill.classList.toggle("active", selected);
       pill.setAttribute("aria-pressed", String(selected));
     });
-    this.onActiveWindow(activeId);
+    this.onActiveWindow(activeId, workspace);
     return activeId;
   }
 
