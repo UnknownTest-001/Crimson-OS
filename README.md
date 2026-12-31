@@ -171,7 +171,7 @@ Cloudflare Pages should be connected to this GitHub repository with these settin
 | Root directory | `/` (repository root) |
 | Build command | `corepack enable && corepack prepare pnpm@10.0.0 --activate && pnpm install --no-frozen-lockfile && pnpm --filter @crimson/web build:cloudflare` |
 | Build output directory | `apps/web/dist` |
-| Environment variable | `NODE_VERSION=20` |
+| Environment variable | `NODE_VERSION=22` |
 
 The Cloudflare build uses Vite's `cloudflare` mode so assets resolve from `/` on the Pages domain. The regular build remains configured for the GitHub Pages project URL.
 
