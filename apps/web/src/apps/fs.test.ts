@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
-import { baseName, getFileSystem, isTextPath, normalizePath, parentPath, VirtualFileSystem } from "./fs";
+import { baseName, isTextPath, normalizePath, parentPath, VirtualFileSystem } from "./fs";
 import { parseCommandLine, parseCsvRows, suggestCommand } from "./terminal";
 
 describe("virtual filesystem paths", () => {
