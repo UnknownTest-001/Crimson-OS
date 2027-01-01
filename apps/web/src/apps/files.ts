@@ -81,6 +81,8 @@ export function mountFileManager(root: HTMLElement, options: FilesOptions): () =
     emptyNode?.classList.toggle("hidden", shown.length > 0);
     if (countNode) countNode.textContent = shown.length + (shown.length === 1 ? " item" : " items");
     if (breadcrumb) breadcrumb.innerHTML = currentView === "home" ? breadcrumbMarkup(currentPath) : currentView === "recent" ? "Recent files" : "Starred";
+    const heading = root.querySelector<HTMLElement>("[data-fs-heading]");
+    if (heading) heading.textContent = currentView === "recent" ? "Recent" : currentView === "starred" ? "Starred" : baseName(currentPath) || "Home";
     root.querySelectorAll("[data-fs-view]").forEach(node => node.classList.toggle("active", (node as HTMLElement).dataset.fsView === currentView));
     root.querySelectorAll("[data-fs-path]").forEach(node => node.classList.toggle("active", (node as HTMLElement).dataset.fsPath === currentPath && currentView === "home"));
   };
