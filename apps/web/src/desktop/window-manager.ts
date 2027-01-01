@@ -5,86 +5,102 @@ export type WindowActions = {
   onMaximize: () => void;
 };
 
+const MIN_WIDTH = 340;
+const MIN_HEIGHT = 250;
+
+function layerBounds(node: HTMLElement) {
+  const rect = node.parentElement?.getBoundingClientRect();
+  return { width: rect?.width ?? innerWidth, height: rect?.height ?? innerHeight, left: rect?.left ?? 0, top: rect?.top ?? 0 };
+}
+
+function bindResize(handle: HTMLElement, node: HTMLElement, direction: string): void {
+  handle.addEventListener("pointerdown", event => {
+    event.stopPropagation();
+    event.preventDefault();
+    if (node.classList.contains("maximized")) return;
+    node.dataset.snap = "";
+    node.classList.remove("snapped");
+    const bounds = layerBounds(node);
+    const startX = event.clientX, startY = event.clientY;
+    const startLeft = node.offsetLeft, startTop = node.offsetTop;
+    const startWidth = node.offsetWidth, startHeight = node.offsetHeight;
+    handle.setPointerCapture(event.pointerId);
+    const move = (next: PointerEvent) => {
+      const dx = next.clientX - startX, dy = next.clientY - startY;
+      let left = startLeft, top = startTop;
+      let width = startWidth, height = startHeight;
+      if (direction.includes("e")) width += dx;
+      if (direction.includes("s")) height += dy;
+      if (direction.includes("w")) { width -= dx; left += dx; }
+      if (direction.includes("n")) { height -= dy; top += dy; }
+      if (width < MIN_WIDTH) { if (direction.includes("w")) left -= MIN_WIDTH - width; width = MIN_WIDTH; }
+      if (height < MIN_HEIGHT) { if (direction.includes("n")) top -= MIN_HEIGHT - height; height = MIN_HEIGHT; }
+      left = Math.max(0, Math.min(left, bounds.width - MIN_WIDTH));
+      top = Math.max(0, Math.min(top, bounds.height - MIN_HEIGHT));
+      width = Math.max(MIN_WIDTH, Math.min(width, bounds.width - left));
+      height = Math.max(MIN_HEIGHT, Math.min(height, bounds.height - top));
+      node.style.left = left + "px"; node.style.top = top + "px";
+      node.style.width = width + "px"; node.style.height = height + "px";
+    };
+    const end = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", end);
+      handle.removeEventListener("pointercancel", end);
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
+  });
+}
+
 export function snapWindowToHalf(node: HTMLElement, side: "left" | "right"): void {
-  node.classList.remove("minimized");
+  node.classList.remove("minimized", "maximized");
   node.classList.add("snapped", "focused");
   node.dataset.snap = side;
-  node.style.left = side === "left" ? "8px" : "calc(50% + 2px)";
-  node.style.top = "8px";
-  node.style.width = "calc(50% - 14px)";
-  node.style.height = "calc(100% - 16px)";
+  node.style.left = side === "left" ? "0px" : "50%";
+  node.style.top = "0px";
+  node.style.width = "50%";
+  node.style.height = "100%";
 }
 
 export function bindWindowInteractions(node: HTMLElement, actions: WindowActions): void {
   node.addEventListener("pointerdown", actions.onFocus);
-
   const bar = node.querySelector<HTMLElement>("[data-drag]");
-  bar?.addEventListener("pointerdown", (event) => {
+  bar?.addEventListener("pointerdown", event => {
     if ((event.target as HTMLElement).closest("button")) return;
-    event.preventDefault();
-    actions.onFocus();
-
+    event.preventDefault(); actions.onFocus();
+    const bounds = layerBounds(node);
     if (node.dataset.snap) {
-      node.dataset.snap = "";
-      node.classList.remove("snapped");
-      node.style.width = "560px";
-      node.style.height = "430px";
-      node.style.left = Math.max(8, event.clientX - 150) + "px";
-      node.style.top = Math.max(68, event.clientY - 18) + "px";
+      node.dataset.snap = ""; node.classList.remove("snapped");
+      node.style.width = "560px"; node.style.height = "430px";
+      node.style.left = Math.max(0, event.clientX - bounds.left - 150) + "px";
+      node.style.top = Math.max(0, event.clientY - bounds.top - 18) + "px";
     }
-
-    const startX = event.clientX;
-    const startY = event.clientY;
-    const originX = node.offsetLeft;
-    const originY = node.offsetTop;
+    const startX = event.clientX, startY = event.clientY;
+    const originX = node.offsetLeft, originY = node.offsetTop;
     let pointerX = event.clientX;
     bar.setPointerCapture(event.pointerId);
-
     const move = (next: PointerEvent) => {
       pointerX = next.clientX;
-      node.style.left = Math.max(0, Math.min(innerWidth - node.offsetWidth, originX + next.clientX - startX)) + "px";
-      node.style.top = Math.max(55, Math.min(innerHeight - 80, originY + next.clientY - startY)) + "px";
+      node.style.left = Math.max(0, Math.min(bounds.width - node.offsetWidth, originX + next.clientX - startX)) + "px";
+      node.style.top = Math.max(0, Math.min(bounds.height - node.offsetHeight, originY + next.clientY - startY)) + "px";
     };
     const end = () => {
       bar.removeEventListener("pointermove", move);
       bar.removeEventListener("pointerup", end);
       bar.removeEventListener("pointercancel", end);
-      if (pointerX <= 18) snapWindowToHalf(node, "left");
-      else if (pointerX >= innerWidth - 18) snapWindowToHalf(node, "right");
+      if (pointerX <= bounds.left + 18) snapWindowToHalf(node, "left");
+      else if (pointerX >= bounds.left + bounds.width - 18) snapWindowToHalf(node, "right");
     };
     bar.addEventListener("pointermove", move);
     bar.addEventListener("pointerup", end);
     bar.addEventListener("pointercancel", end);
   });
-
-  const resize = node.querySelector<HTMLElement>(".resize");
-  resize?.addEventListener("pointerdown", (event) => {
-    event.stopPropagation();
-    event.preventDefault();
-    if (node.dataset.snap) {
-      node.dataset.snap = "";
-      node.classList.remove("snapped");
-    }
-    const startX = event.clientX;
-    const startY = event.clientY;
-    const width = node.offsetWidth;
-    const height = node.offsetHeight;
-    resize.setPointerCapture(event.pointerId);
-    const move = (next: PointerEvent) => {
-      node.style.width = Math.max(340, Math.min(innerWidth - node.offsetLeft, width + next.clientX - startX)) + "px";
-      node.style.height = Math.max(260, Math.min(innerHeight - node.offsetTop - 70, height + next.clientY - startY)) + "px";
-    };
-    const end = () => {
-      resize.removeEventListener("pointermove", move);
-      resize.removeEventListener("pointerup", end);
-      resize.removeEventListener("pointercancel", end);
-    };
-    resize.addEventListener("pointermove", move);
-    resize.addEventListener("pointerup", end);
-    resize.addEventListener("pointercancel", end);
-  });
-
-  node.addEventListener("click", (event) => {
+  const handles = node.querySelectorAll<HTMLElement>("[data-resize-direction]");
+  handles.forEach(handle => bindResize(handle, node, handle.dataset.resizeDirection ?? "se"));
+  const legacy = node.querySelector<HTMLElement>(".resize");
+  if (!handles.length && legacy) bindResize(legacy, node, "se");
+  node.addEventListener("click", event => {
     const button = (event.target as HTMLElement).closest<HTMLElement>("[data-win]");
     if (!button) return;
     const action = button.dataset.win;
@@ -92,15 +108,11 @@ export function bindWindowInteractions(node: HTMLElement, actions: WindowActions
       node.classList.add("is-closing");
       window.setTimeout(actions.onClose, 190);
     } else if (action === "minimize") {
-      node.classList.add("minimized");
-      actions.onMinimize();
+      node.classList.add("is-minimizing");
+      window.setTimeout(() => { node.classList.remove("is-minimizing"); node.classList.add("minimized"); actions.onMinimize(); }, 150);
     } else if (action === "maximize") {
-      if (node.dataset.snap) {
-        node.dataset.snap = "";
-        node.classList.remove("snapped");
-      }
-      node.classList.toggle("maximized");
-      actions.onMaximize();
+      if (node.dataset.snap) { node.dataset.snap = ""; node.classList.remove("snapped"); }
+      node.classList.toggle("maximized"); actions.onMaximize();
     }
   });
 }
