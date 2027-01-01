@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
   ArrowUp, ArrowUpRight, AudioLines, Clock3, Code2, Download, FileCode2, FileJson, FilePlus2,
-  FileText, Folder, FolderOpen, FolderPlus, History, Home, Image, Info, Search, Save,
+  FileText, Folder, FolderOpen, FolderPlus, History, Home, Image, Info, Search, Save, NotebookPen, Film, Cpu, Compass, PlayCircle, SlidersHorizontal, Settings,
   ShieldCheck, Star, StarOff, TerminalSquare, Trash2, Upload, Video, X, Plus, HelpCircle,
   ChevronRight, Copy, Pencil, File, HardDrive, MoreHorizontal, Check, CircleHelp, CalendarDays
 } from "lucide-react";
@@ -15,7 +15,9 @@ const icons = {
   "shield-check": ShieldCheck, star: Star, "star-filled": Star, "star-off": StarOff,
   terminal: TerminalSquare, trash: Trash2, upload: Upload, video: Video, x: X, plus: Plus,
   "help-circle": HelpCircle, "chevron-right": ChevronRight, copy: Copy, pencil: Pencil,
-  file: File, drive: HardDrive, more: MoreHorizontal, check: Check, help: CircleHelp, calendar: CalendarDays
+  file: File, drive: HardDrive, more: MoreHorizontal, check: Check, help: CircleHelp, calendar: CalendarDays,
+  "notebook-pen": NotebookPen, film: Film, cpu: Cpu, compass: Compass, "play-circle": PlayCircle,
+  "sliders-horizontal": SlidersHorizontal, settings: Settings
 };
 export function renderIcon(name: string, size = 18): string {
   const Icon = icons[name as keyof typeof icons] ?? File;

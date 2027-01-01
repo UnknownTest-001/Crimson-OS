@@ -20,13 +20,13 @@ function formatSize(size: number): string {
   return value.toFixed(value >= 100 ? 0 : 1) + " " + units[unit];
 }
 function fileGlyph(entry: VirtualEntry): string {
-  if (entry.kind === "folder") return renderIcon("folder", 22);
-  if (/image\//.test(entry.mimeType)) return renderIcon("image", 22);
-  if (/video\//.test(entry.mimeType)) return renderIcon("video", 22);
-  if (/audio\//.test(entry.mimeType)) return renderIcon("audio", 22);
-  if (/pdf/.test(entry.mimeType)) return renderIcon("file-pdf", 22);
-  if (/json/.test(entry.mimeType) || /\.json$/i.test(entry.name)) return renderIcon("file-json", 22);
-  return renderIcon("file-text", 22);
+  if (entry.kind === "folder") return renderIcon("folder", 16);
+  if (/image\//.test(entry.mimeType)) return renderIcon("image", 16);
+  if (/video\//.test(entry.mimeType)) return renderIcon("video", 16);
+  if (/audio\//.test(entry.mimeType)) return renderIcon("audio", 16);
+  if (/pdf/.test(entry.mimeType)) return renderIcon("file-pdf", 16);
+  if (/json/.test(entry.mimeType) || /\.json$/i.test(entry.name)) return renderIcon("file-json", 16);
+  return renderIcon("file-text", 16);
 }
 function breadcrumbMarkup(path: string): string {
   const parts = path.split("/").filter(Boolean);
