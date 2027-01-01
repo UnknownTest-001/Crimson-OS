@@ -36,18 +36,21 @@ function breadcrumbMarkup(path: string): string {
   return crumbs.join("");
 }
 function shell(): string {
-  return '<div class="fs-app"><aside class="fs-sidebar"><div class="fs-side-label">PLACES</div>' +
+  return '<div class="fs-app"><aside class="fs-sidebar"><div class="fs-side-brand"><span class="fs-brand-mark">C</span><div><b>Crimson Files</b><small>LOCAL WORKSPACE</small></div></div>' +
+    '<div class="fs-side-label">FAVOURITES</div>' +
     '<button data-fs-view="home" class="fs-side-link active">' + renderIcon("home", 16) + ' Home</button>' +
-    '<button data-fs-view="recent" class="fs-side-link">' + renderIcon("clock", 16) + ' Recent</button>' +
+    '<button data-fs-path="/Desktop" class="fs-side-link">' + renderIcon("monitor", 16) + ' Desktop</button>' +
+    '<button data-fs-path="/Documents" class="fs-side-link">' + renderIcon("folder", 16) + ' Documents</button>' +
+    '<button data-fs-path="/Pictures" class="fs-side-link">' + renderIcon("image", 16) + ' Pictures</button>' +
+    '<button data-fs-path="/Downloads" class="fs-side-link">' + renderIcon("download", 16) + ' Downloads</button>' +
+    '<div class="fs-side-label">LIBRARY</div><button data-fs-view="recent" class="fs-side-link">' + renderIcon("clock", 16) + ' Recent</button>' +
     '<button data-fs-view="starred" class="fs-side-link">' + renderIcon("star", 16) + ' Starred</button>' +
-    '<div class="fs-side-label">LOCATIONS</div>' +
-    ["/Desktop", "/Documents", "/Pictures", "/Downloads", "/Projects"].map(path => '<button data-fs-path="' + path + '" class="fs-side-link">' + renderIcon(path === "/Pictures" ? "image" : "folder", 16) + ' ' + baseName(path) + '</button>').join("") +
-    '<div class="fs-storage"><span>LOCAL STORAGE</span><b>Private to this browser</b></div></aside>' +
-    '<section class="fs-main"><div class="fs-tabs"><button data-fs-view="home" class="active">Home</button><button data-fs-view="recent">Recent</button><button data-fs-view="starred">Starred</button><span class="fs-tab-spacer"></span><span class="fs-local-badge">' + renderIcon("shield-check", 13) + ' LOCAL</span></div>' +
-    '<div class="fs-toolbar"><button data-fs-action="back" title="Go back">' + renderIcon("arrow-left", 16) + '</button><div class="fs-breadcrumb">' + breadcrumbMarkup(currentPath) + '</div><label class="fs-search">' + renderIcon("search", 15) + '<input data-fs-search placeholder="Search this folder"></label><button data-fs-action="new-folder">' + renderIcon("folder-plus", 16) + ' New folder</button><button data-fs-action="new-file">' + renderIcon("file-plus", 16) + ' New file</button><button class="fs-primary" data-fs-action="upload">' + renderIcon("upload", 16) + ' Upload</button><input data-fs-upload type="file" multiple hidden></div>' +
+    '<div class="fs-storage"><span>STORAGE</span><b>' + renderIcon("shield-check", 13) + ' Private to this browser</b></div></aside>' +
+    '<section class="fs-main"><div class="fs-toolbar"><button class="fs-nav-button" data-fs-action="back" title="Back">' + renderIcon("arrow-left", 16) + '</button><button class="fs-nav-button" data-fs-action="forward" title="Forward" disabled>' + renderIcon("arrow-right", 16) + '</button><div class="fs-breadcrumb">' + breadcrumbMarkup(currentPath) + '</div>' +
+    '<label class="fs-search">' + renderIcon("search", 15) + '<input data-fs-search placeholder="Search"></label><button data-fs-action="new-file">' + renderIcon("file-plus", 15) + ' New file</button><button data-fs-action="new-folder">' + renderIcon("folder-plus", 15) + ' New folder</button><button class="fs-primary" data-fs-action="upload">' + renderIcon("upload", 15) + ' Upload</button><input data-fs-upload type="file" multiple hidden></div>' +
+    '<div class="fs-location-heading"><div><small>LOCATION</small><h2 data-fs-heading>Documents</h2></div><span class="fs-local-badge">' + renderIcon("shield-check", 13) + ' On this device</span></div>' +
     '<div class="fs-content"><div class="fs-list-head"><span>Name</span><span>Type</span><span>Size</span><span>Modified</span></div><div class="fs-list" data-fs-list></div><div class="fs-empty hidden" data-fs-empty><span>' + renderIcon("folder-open", 30) + '</span><b>This folder is empty</b><small>Upload something or create a new file.</small></div></div>' +
-    '<footer class="fs-footer"><span data-fs-count>0 items</span><span>IndexedDB · local workspace</span></footer></section>' +
-    '<div class="fs-context hidden" data-fs-context></div></div>';
+    '<footer class="fs-footer"><span data-fs-count>0 items</span><span>IndexedDB · local workspace</span></footer></section><div class="fs-context hidden" data-fs-context></div></div>';
 }
 export function fileManagerMarkup(): string { return shell(); }
 
@@ -78,6 +81,8 @@ export function mountFileManager(root: HTMLElement, options: FilesOptions): () =
     emptyNode?.classList.toggle("hidden", shown.length > 0);
     if (countNode) countNode.textContent = shown.length + (shown.length === 1 ? " item" : " items");
     if (breadcrumb) breadcrumb.innerHTML = currentView === "home" ? breadcrumbMarkup(currentPath) : currentView === "recent" ? "Recent files" : "Starred";
+    const heading = root.querySelector<HTMLElement>("[data-fs-heading]");
+    if (heading) heading.textContent = currentView === "recent" ? "Recent" : currentView === "starred" ? "Starred" : baseName(currentPath) || "Home";
     root.querySelectorAll("[data-fs-view]").forEach(node => node.classList.toggle("active", (node as HTMLElement).dataset.fsView === currentView));
     root.querySelectorAll("[data-fs-path]").forEach(node => node.classList.toggle("active", (node as HTMLElement).dataset.fsPath === currentPath && currentView === "home"));
   };
